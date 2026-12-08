@@ -3,19 +3,23 @@
 The optional SOS overlay points dcm4chee Archive 5.35.2 at a private
 pre-provisioned S3-compatible bucket. PostgreSQL, OpenLDAP and optional
 Karnak run on the local Docker host. The remote overlay starts neither Silo
-nor a bucket initializer. Remote end-to-end testing awaits an authorized
-test bucket and its restricted credentials.
+nor a bucket initializer. The [live SOS results](test-results.md#live-exoscale-sos--8-december-2026)
+record the verified synthetic matrix and observed bucket settings.
 
 ## Bucket and authorization
 
 Use an explicitly authorized Exoscale project and a dedicated private
-`sphinx-sos-test-<unique-suffix>` bucket in the selected zone. Use synthetic
-DICOM only. An authorized operator provisions the bucket and a dedicated
+SPHINX bucket in the selected zone. The default names start with
+`sphinx-sos-test-`. For an existing bucket with a different name, set
+`SPHINX_SOS_CONFIRMED_BUCKET` to that exact authorized name and configure a
+unique test prefix. Use synthetic DICOM only. An authorized operator provisions the bucket and a dedicated
 IAM key outside this repository. Leave bucket and object access private.
 Use a default-deny role constrained to this exact bucket and to the needed
 object operations. For the small-object fixture matrix, start with
 `put-object`, `get-object` and bucket-scoped `head-*` operations. Add
-`list-objects` for the optional inventory drill. Keep bucket management,
+`list-objects` for the optional inventory drill. The connectivity probe
+also used `HeadBucket`, `GetBucketLocation`, `GetBucketVersioning`, and
+`GetObjectLockConfiguration` to report available metadata. Keep bucket management,
 policy changes and object deletion outside the test role. Confirm exact
 permissions during the authorized run, including any client-specific
 bucket metadata or multipart calls. [Exoscale SOS quick start](https://community.exoscale.com/product/storage/object-storage/quick-start/) ·
@@ -42,7 +46,8 @@ This keeps account selection scoped to each command. [Exoscale CLI configuration
 | --- | --- |
 | `SPHINX_SOS_REGION` | SOS zone of the pre-provisioned bucket, such as `ch-gva-2` or `ch-dk-2` |
 | `SPHINX_SOS_ENDPOINT` | Official regional base endpoint, such as `https://sos-ch-gva-2.exo.io`. The zone and endpoint must agree. |
-| `SPHINX_SOS_BUCKET` | Dedicated private bucket with a `sphinx-sos-test-` prefix and a DNS-compatible suffix |
+| `SPHINX_SOS_BUCKET` | Dedicated private, DNS-compatible bucket |
+| `SPHINX_SOS_CONFIRMED_BUCKET` | Exact confirmation of an authorized bucket with a different naming convention. Requires `SPHINX_SOS_PREFIX`. |
 | `SPHINX_SOS_ACCESS_KEY`, `SPHINX_SOS_SECRET_KEY` | Bucket-scoped test credentials |
 | `SPHINX_SOS_ACCESS_MODE` | `path` (default) or `virtual` for bucket addressing |
 | `SPHINX_SOS_TLS_VERIFY` | `true`. Any other value is rejected before LDAP mutation. |
@@ -50,7 +55,9 @@ This keeps account selection scoped to each command. [Exoscale CLI configuration
 | `SPHINX_S3_BACKEND` | `sos` selects SOS in the host-side verification clients |
 | `SPHINX_KARNAK_HTTP_PORT`, `SPHINX_KARNAK_DICOM_PORT`, `SPHINX_MAILPIT_HTTP_PORT` | Optional loopback overrides. The SOS example uses `38080`, `21119` and `38025`. |
 
-The archive uses the pinned release's generic `jclouds:s3` adapter. SOS uses
+The archive uses the pinned release's generic `jclouds:s3` adapter and
+its native LDAP `dcmStoragePathFormat` attribute for the optional prefix.
+SOS uses
 Signature Version 2 in the archive, as documented for compatible clients
 by Exoscale. The regional endpoint selects the zone. The archive explicitly
 enables hostname and certificate validation using the JVM trust store.
@@ -63,7 +70,8 @@ bucket addressing and HTTPS. [Pinned archive adapter](https://github.com/dcm4che
 Run these commands in a dedicated shell from the repository root. The
 example ports let the local Silo demo stay running alongside SOS. Reuse
 `sphinx-sos-test` only with its original bucket and settings. The initializer
-rejects an in-place bucket or endpoint change. Use a fresh project for any
+rejects an in-place bucket, endpoint, or configured native path format change.
+Use a fresh project for any
 different backend or bucket.
 
 ```sh
@@ -113,7 +121,22 @@ For a catalogue-free drill, retain the fixture manifest for comparison,
 then stop the SOS project's archive and PostgreSQL. Read the selected
 study's DICOM objects from the dedicated bucket with an authorized
 read-only client, using the saved S3 keys or a test-bucket inventory to
-locate them. Put only that study's DICOM files in a clean local directory.
+locate them. For the inventory test, select the explicit SPHINX profile
+and its private config files and list only the test prefix.
+
+```sh
+sos stop karnak arc db
+aws_sos() {
+  aws --profile "$sphinx_profile" --endpoint-url "$SPHINX_SOS_ENDPOINT" \
+    --region "$SPHINX_SOS_REGION" s3api "$@"
+}
+aws_sos list-objects-v2 --bucket "$SPHINX_SOS_BUCKET" \
+  --prefix "${SPHINX_SOS_PREFIX:?Set a dedicated test prefix}/" \
+  --query 'Contents[].Key'
+aws_sos get-object --bucket "$SPHINX_SOS_BUCKET" --key "$key" "$local_dicom"
+```
+
+Put only that study's DICOM files in a clean local directory.
 Start a fresh filesystem archive with `compose.yaml` and
 `compose.recovery.yaml`, then use `demo.py reingest "$run" "$objects"`
 and `demo.py restore "$run" --keep-source` with

@@ -61,7 +61,7 @@ class StorageDescriptorTests(unittest.TestCase):
             "jclouds.s3.signer-version=2",
             "jclouds.relax-hostname=false",
             "jclouds.trust-all-certs=false",
-            "pathFormat=phase1/demo/{now,date,yyyy/MM/dd}/",
+            "dcmStoragePathFormat: phase1/demo/{now,date,yyyy/MM/dd}/",
         ):
             self.assertIn(value, ldif)
 
@@ -71,6 +71,9 @@ class StorageDescriptorTests(unittest.TestCase):
             {"SPHINX_S3_ENDPOINT": "http://sos-ch-dk-2.exo.io"},
             {"SPHINX_S3_ENDPOINT": "https://sos-ch-gva-2.exo.io"},
             {"SPHINX_S3_BUCKET": "shared-bucket"},
+            {"SPHINX_S3_BUCKET": "shared-bucket", "SPHINX_S3_CONFIRMED_BUCKET": "different-bucket",
+             "SPHINX_S3_PREFIX": "phase1/demo"},
+            {"SPHINX_S3_BUCKET": "shared-bucket", "SPHINX_S3_CONFIRMED_BUCKET": "shared-bucket"},
             {"SPHINX_S3_PREFIX": "../other/objects"},
             {"SPHINX_S3_PREFIX": "valid\ndcmProperty: extra=value"},
             {"EXISTING_DESCRIPTOR": "dcmURI: jclouds:s3:http://s3:9000"},
@@ -81,6 +84,29 @@ class StorageDescriptorTests(unittest.TestCase):
                 result = self.initialize(**overrides)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(self.ldif.exists())
+
+    def test_existing_bucket_requires_exact_confirmation_and_prefix(self):
+        result = self.initialize(SPHINX_S3_BUCKET="authorized-bucket",
+                                 SPHINX_S3_CONFIRMED_BUCKET="authorized-bucket",
+                                 SPHINX_S3_PREFIX="phase1/demo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("container=authorized-bucket", self.ldif.read_text())
+
+    def test_upgrades_only_the_native_path_attribute_on_matching_legacy_descriptor(self):
+        prefix = {"SPHINX_S3_PREFIX": "phase1/demo"}
+        fresh = self.initialize(**prefix)
+        self.assertEqual(fresh.returncode, 0, fresh.stderr)
+        previous = "\n".join(line for line in self.ldif.read_text().splitlines()
+                             if line.startswith(("dcmURI: ", "dcmProperty: ")))
+        upgraded = self.initialize(EXISTING_DESCRIPTOR=previous, **prefix)
+        self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+        change = self.ldif.read_text()
+        self.assertIn("add: dcmStoragePathFormat", change)
+        self.assertNotIn("replace:", change)
+        self.ldif.unlink()
+        drift = self.initialize(EXISTING_DESCRIPTOR=previous + "\ndcmStoragePathFormat: other", **prefix)
+        self.assertNotEqual(drift.returncode, 0)
+        self.assertFalse(self.ldif.exists())
 
 
 class SosDownloadTests(unittest.TestCase):

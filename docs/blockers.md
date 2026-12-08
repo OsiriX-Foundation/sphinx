@@ -8,10 +8,9 @@
   to one synthetic study. It did not demonstrate reconciliation against the
   lost catalogue, inventory at scale, duplicate/rejection handling, or
   restoration of catalogue-only metadata.
-- The [Exoscale SOS overlay](exoscale-sos.md) awaits an authorized test
-  bucket and restricted credentials. Runtime SOS signing, TLS, IAM and
-  recovery checks are pending. Storage versioning and credential rotation
-  remain untested.
+- The [Exoscale SOS overlay](exoscale-sos.md) passed the remote path-style
+  matrix. Remote virtual-host addressing, credential rotation and active
+  retention or legal holds remain untested.
 - Local preservation evidence covers Secondary Capture and the synthetic
   CT/MR, JPEG 2000, JPEG-LS, PDF and SR [interoperability matrix](test-results.md#dicom-interoperability-and-preservation--8-december-2026).
   Vendor acquisitions, enhanced multiframe data, and signed report

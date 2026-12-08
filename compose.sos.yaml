@@ -23,6 +23,7 @@ services:
       SPHINX_S3_ENDPOINT: ${SPHINX_SOS_ENDPOINT:?Set the HTTPS SOS endpoint}
       SPHINX_S3_REGION: ${SPHINX_SOS_REGION:?Set the SOS bucket zone}
       SPHINX_S3_BUCKET: ${SPHINX_SOS_BUCKET:?Set the dedicated SPHINX SOS test bucket}
+      SPHINX_S3_CONFIRMED_BUCKET: ${SPHINX_SOS_CONFIRMED_BUCKET:-}
       SPHINX_S3_ACCESS_KEY: ${SPHINX_SOS_ACCESS_KEY:?Set a restricted SOS access key}
       SPHINX_S3_SECRET_KEY: ${SPHINX_SOS_SECRET_KEY:?Set the restricted SOS secret}
       SPHINX_S3_ACCESS_MODE: ${SPHINX_SOS_ACCESS_MODE:-path}
