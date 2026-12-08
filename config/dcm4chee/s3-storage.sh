@@ -8,6 +8,7 @@ backend=${SPHINX_S3_BACKEND:-silo}
 bucket=${SPHINX_S3_BUCKET:-sphinx-dicom}
 endpoint=${SPHINX_S3_ENDPOINT:-http://s3:9000}
 access_mode=${SPHINX_S3_ACCESS_MODE:-path}
+prefix=
 
 case "$bucket" in
     ''|*[!a-z0-9-]*|-*|*-) fail "Use a lowercase, DNS-compatible bucket name without dots" ;;
@@ -26,6 +27,9 @@ case "$backend" in
         ;;
     sos)
         region=${SPHINX_S3_REGION:-}
+        case "$region" in
+            ''|*[!a-z0-9-]*) fail "Set the SOS zone, for example ch-gva-2" ;;
+        esac
         printf '%s\n' "$region" | grep -Eq '^[a-z]{2}-[a-z]{2,3}-[0-9]+$' ||
             fail "Set the SOS zone, for example ch-gva-2"
         [ "$endpoint" = "https://sos-$region.exo.io" ] ||
@@ -36,6 +40,14 @@ case "$backend" in
         esac
         [ "${SPHINX_S3_TLS_VERIFY:-true}" = "true" ] ||
             fail "SOS requires TLS certificate and hostname verification"
+        prefix=${SPHINX_S3_PREFIX:-}
+        if [ -n "$prefix" ]; then
+            case "$prefix" in
+                *[!a-z0-9/-]*) fail "Use a short lowercase SOS prefix without leading or trailing slashes" ;;
+            esac
+            [ "${#prefix}" -le 127 ] && printf '%s\n' "$prefix" | grep -Eq '^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*$' ||
+                fail "Use a short lowercase SOS prefix without leading or trailing slashes"
+        fi
         for value in "$SPHINX_S3_ACCESS_KEY" "$SPHINX_S3_SECRET_KEY"; do
             case "$value" in
                 ''|*[!a-zA-Z0-9+/_=-]*) fail "Use a restricted SOS key and secret in their original format" ;;
@@ -62,7 +74,7 @@ dcmProperty: container=$bucket
 dcmProperty: containerExists=true
 dcmProperty: jclouds.s3.virtual-host-buckets=$virtual_host
 dcmProperty: jclouds.strip-expect-header=true
-dcmProperty: pathFormat={now,date,yyyy/MM/dd}/{0020000D,hash}/{0020000E,hash}/{00080018,hash}
+dcmProperty: pathFormat=${prefix:+$prefix/}{now,date,yyyy/MM/dd}/{0020000D,hash}/{0020000E,hash}/{00080018,hash}
 LDIF
 )
 if [ "$backend" = "sos" ]; then

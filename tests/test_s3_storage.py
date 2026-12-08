@@ -50,7 +50,7 @@ class StorageDescriptorTests(unittest.TestCase):
         )
 
     def test_sos_uses_existing_bucket_and_verified_tls(self):
-        result = self.initialize(SPHINX_S3_ACCESS_MODE="virtual")
+        result = self.initialize(SPHINX_S3_ACCESS_MODE="virtual", SPHINX_S3_PREFIX="phase1/demo")
         self.assertEqual(result.returncode, 0, result.stderr)
         ldif = self.ldif.read_text()
         for value in (
@@ -61,6 +61,7 @@ class StorageDescriptorTests(unittest.TestCase):
             "jclouds.s3.signer-version=2",
             "jclouds.relax-hostname=false",
             "jclouds.trust-all-certs=false",
+            "pathFormat=phase1/demo/{now,date,yyyy/MM/dd}/",
         ):
             self.assertIn(value, ldif)
 
@@ -70,6 +71,8 @@ class StorageDescriptorTests(unittest.TestCase):
             {"SPHINX_S3_ENDPOINT": "http://sos-ch-dk-2.exo.io"},
             {"SPHINX_S3_ENDPOINT": "https://sos-ch-gva-2.exo.io"},
             {"SPHINX_S3_BUCKET": "shared-bucket"},
+            {"SPHINX_S3_PREFIX": "../other/objects"},
+            {"SPHINX_S3_PREFIX": "valid\ndcmProperty: extra=value"},
             {"EXISTING_DESCRIPTOR": "dcmURI: jclouds:s3:http://s3:9000"},
             {"EXISTING_DESCRIPTOR": "dcmURI: jclouds:s3:https://sos-ch-dk-2.exo.io\n"
                                     "dcmProperty: container=sphinx-sos-test-other"},
@@ -94,3 +97,10 @@ class SosDownloadTests(unittest.TestCase):
         self.assertNotIn("--no-verify-ssl", args[0])
         self.assertNotIn("AWS_PROFILE", kwargs["env"])
         self.assertNotIn("AWS_SESSION_TOKEN", kwargs["env"])
+
+    def test_refuses_catalogue_key_outside_the_test_prefix(self):
+        with patch.dict(os.environ, SOS | {"SPHINX_SOS_PREFIX": "phase1/demo"}, clear=True):
+            with patch.object(s3_verify.subprocess, "run") as run:
+                with self.assertRaisesRegex(ValueError, "outside the configured SOS prefix"):
+                    s3_verify.download_sos(["other/key"], Path("/tmp/synthetic"))
+        run.assert_not_called()

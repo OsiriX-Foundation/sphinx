@@ -5,11 +5,13 @@ import argparse
 from base64 import b64encode
 from getpass import getpass
 import json
+import os
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
 def configure(password, check_only):
+    port = int(os.environ.get("SPHINX_KARNAK_HTTP_PORT", "28080"))
     headers = {
         "Accept": "application/json;version=1",
         "Content-Type": "application/json",
@@ -18,7 +20,7 @@ def configure(password, check_only):
 
     def request(path, payload=None):
         data = None if payload is None else json.dumps(payload).encode()
-        with urlopen(Request(f"http://127.0.0.1:28080{path}", data, headers), timeout=15) as response:
+        with urlopen(Request(f"http://127.0.0.1:{port}{path}", data, headers), timeout=15) as response:
             return [] if response.status == 204 else json.load(response)
 
     def ensure(path, key, settings):

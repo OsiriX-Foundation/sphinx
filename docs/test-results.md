@@ -313,3 +313,9 @@ TLS, signing, IAM access, storage, and recovery have no end-to-end evidence.
 Local session logs are in Git-ignored `data/sos-evidence/`. The next remote
 check is the same interoperability matrix followed by archive restart and,
 if authorized, a catalogue-free replay from the dedicated SOS test bucket.
+
+The follow-up setup checks verified an optional per-run object prefix in
+disposable local LDAP. A repeat initialization preserved the same prefix.
+The SOS gateway can publish separate loopback ports so the existing local
+Silo gateway can keep running. The 21-test unit suite, nine Compose checks,
+and the existing Silo archive, gateway and Mailpit readiness checks passed.

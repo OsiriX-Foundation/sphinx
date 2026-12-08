@@ -54,6 +54,9 @@ def download_sos(keys, destination):
         raise ValueError("Use a dedicated bucket named sphinx-sos-test-<suffix>")
     if mode not in {"path", "virtual"} or os.environ.get("SPHINX_SOS_TLS_VERIFY", "true") != "true":
         raise ValueError("Use path or virtual addressing and keep SOS TLS verification enabled")
+    prefix = os.environ.get("SPHINX_SOS_PREFIX")
+    if prefix and any(not key.startswith(f"{prefix}/") for key in keys):
+        raise ValueError("Catalogued object key falls outside the configured SOS prefix")
     env = {name: value for name, value in os.environ.items() if not name.startswith("AWS_")}
     auth = {
         "AWS_ACCESS_KEY_ID": os.environ.get("SPHINX_SOS_ACCESS_KEY", ""),

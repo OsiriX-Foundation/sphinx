@@ -198,7 +198,8 @@ def exercise(modality, route):
     if route == "direct":
         demo.send(paths, demo.ARCHIVE_PORT, demo.ARCHIVE_AE, "SPHINX_SOURCE")
     elif route == "karnak":
-        demo.send(paths, 11119, "SPHINX_KARNAK", "SPHINX_SOURCE", dimse_timeout=80)
+        port = int(os.environ.get("SPHINX_KARNAK_DICOM_PORT", "11119"))
+        demo.send(paths, port, "SPHINX_KARNAK", "SPHINX_SOURCE", dimse_timeout=80)
     else:
         stow(paths, manifest)
 

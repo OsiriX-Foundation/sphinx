@@ -25,10 +25,18 @@ bucket metadata or multipart calls. [Exoscale SOS quick start](https://community
 
 Prepare the local PostgreSQL and LDAP credentials in `.env` and, for the
 gateway, the values in `.env.karnak` as described in the
-[Karnak runbook](karnak.md). Make a private copy of
-[`.env.sos.example`](../.env.sos.example) called `.env.sos` and fill in the
-authorized values. Keep this file and LDAP backups private. The archive's
-LDAP descriptor holds the SOS key and secret.
+[Karnak runbook](karnak.md). Make a copy of
+[`.env.sos.example`](../.env.sos.example) at
+`~/.config/sphinx/sos.env` with mode 600 and fill in the authorized values.
+Keep this file and LDAP backups private. The archive's LDAP descriptor
+holds the SOS key and secret.
+
+For named CLI profiles, keep their files in the same private configuration
+directory. Invoke Exoscale with `exo --config /path/to/exo.toml --use-account NAME`
+and AWS with `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE` and
+`aws --profile NAME --endpoint-url "$SPHINX_SOS_ENDPOINT" --region "$SPHINX_SOS_REGION"`.
+This keeps account selection scoped to each command. [Exoscale CLI configuration](https://community.exoscale.com/reference/cli/exo/config/add/) ·
+[AWS CLI profile files](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html)
 
 | Setting | Meaning |
 | --- | --- |
@@ -38,7 +46,9 @@ LDAP descriptor holds the SOS key and secret.
 | `SPHINX_SOS_ACCESS_KEY`, `SPHINX_SOS_SECRET_KEY` | Bucket-scoped test credentials |
 | `SPHINX_SOS_ACCESS_MODE` | `path` (default) or `virtual` for bucket addressing |
 | `SPHINX_SOS_TLS_VERIFY` | `true`. Any other value is rejected before LDAP mutation. |
+| `SPHINX_SOS_PREFIX` | Optional object key prefix, for example `sphinx-phase1/<run-id>/dicom`. Choose a unique prefix for a new test project and keep it fixed across restarts. |
 | `SPHINX_S3_BACKEND` | `sos` selects SOS in the host-side verification clients |
+| `SPHINX_KARNAK_HTTP_PORT`, `SPHINX_KARNAK_DICOM_PORT`, `SPHINX_MAILPIT_HTTP_PORT` | Optional loopback overrides. The SOS example uses `38080`, `21119` and `38025`. |
 
 The archive uses the pinned release's generic `jclouds:s3` adapter. SOS uses
 Signature Version 2 in the archive, as documented for compatible clients
@@ -50,16 +60,15 @@ bucket addressing and HTTPS. [Pinned archive adapter](https://github.com/dcm4che
 [Exoscale signing example](https://community.exoscale.com/tutorial/rclone-migration/) ·
 [Exoscale AWS CLI endpoint and region](https://community.exoscale.com/product/storage/object-storage/how-to/bucketpolicy/)
 
-Run these commands in a dedicated shell from the repository root. Stop the
-local demo's Karnak and Mailpit containers if their loopback ports are in
-use. The SOS archive itself uses separate loopback ports. Reuse
+Run these commands in a dedicated shell from the repository root. The
+example ports let the local Silo demo stay running alongside SOS. Reuse
 `sphinx-sos-test` only with its original bucket and settings. The initializer
 rejects an in-place bucket or endpoint change. Use a fresh project for any
 different backend or bucket.
 
 ```sh
 set -a
-. ./.env.sos
+. "$HOME/.config/sphinx/sos.env"
 set +a
 sos() {
   docker compose -p sphinx-sos-test --env-file .env --env-file .env.karnak \
@@ -76,8 +85,8 @@ sos up -d --wait --wait-timeout 120 karnak
 For an archive-only deployment, use `compose.yaml` followed by
 `compose.sos.yaml` with `.env` and the exported SOS variables. The archive
 uses `DCM4CHEE` on `127.0.0.1:51112` and DICOMweb on
-`http://127.0.0.1:39080/dcm4chee-arc/aets/DCM4CHEE/rs`. The optional
-gateway keeps the ports listed in the [Karnak runbook](karnak.md).
+`http://127.0.0.1:39080/dcm4chee-arc/aets/DCM4CHEE/rs`. In the SOS example
+the gateway and Mailpit use the loopback overrides above.
 
 ## Verify and stop
 
