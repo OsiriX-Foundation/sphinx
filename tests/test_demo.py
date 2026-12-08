@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from pydicom import dcmread
-from pydicom.uid import ImplicitVRLittleEndian
+from pydicom.dataset import Dataset
+from pydicom.uid import BasicTextSRStorage, EncapsulatedPDFStorage, ImplicitVRLittleEndian
 
 from scripts import demo
 
@@ -33,6 +34,29 @@ class SyntheticFixtureTests(unittest.TestCase):
         self.assertEqual({item["study"] for item in self.expected.values()}, {self.study})
         demo.check_objects(self.paths, self.expected, "fixture")
         self.assertIn("Byte-identical Part 10 files: 3/3", self.output.getvalue())
+
+    def test_preserves_non_image_content_without_pixel_data(self):
+        pdf_path, sr_path = self.paths[:2]
+        pdf, sr = map(dcmread, (pdf_path, sr_path))
+        for ds, sop_class in ((pdf, EncapsulatedPDFStorage), (sr, BasicTextSRStorage)):
+            del ds.PixelData
+            ds.SOPClassUID = ds.file_meta.MediaStorageSOPClassUID = sop_class
+        pdf.EncapsulatedDocument = b"synthetic document"
+        note = Dataset()
+        note.TextValue = "synthetic note"
+        sr.ContentSequence = [note]
+        pdf.save_as(pdf_path, enforce_file_format=True)
+        sr.save_as(sr_path, enforce_file_format=True)
+        expected = {item["sop"]: item for item in map(demo.fingerprint, (pdf_path, sr_path))}
+        demo.check_objects([pdf_path, sr_path], expected, "non-image content")
+        pdf.EncapsulatedDocument = b"different document"
+        pdf.save_as(pdf_path, enforce_file_format=True)
+        with self.assertRaisesRegex(ValueError, "00420011"):
+            demo.check_objects([pdf_path, sr_path], expected, "changed PDF")
+        sr.ContentSequence[0].TextValue = "changed note"
+        sr.save_as(sr_path, enforce_file_format=True)
+        with self.assertRaisesRegex(ValueError, "0040A730"):
+            demo.check_objects([sr_path], {sr.SOPInstanceUID: expected[sr.SOPInstanceUID]}, "changed SR")
 
     def test_rejects_empty_manifest(self):
         with self.assertRaisesRegex(ValueError, "manifest has no instances"):
