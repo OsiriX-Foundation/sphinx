@@ -164,3 +164,40 @@ requests only.
 `dciodvfy` accepted all three final synthetic files. It warned about the
 empty Laterality field for the test patterns, as in the original fixture.
 Shell syntax checks, Python compilation and `git diff --check` also passed.
+
+## Karnak integration · 8 December 2026
+
+Native ARM64, Docker Engine 29.10.0 in the existing Lima VM and Compose
+v5.8.0. The optional project ran Karnak v2.0.1, PostgreSQL 17.9 Alpine,
+Redis 7.4.8 Alpine and Mailpit v1.34.1. Failure injection affected only
+`sphinx-karnak-demo`. The shipped archive and LDAP images stayed at 5.35.2.
+
+| Check | Observed result |
+| --- | --- |
+| Direct filesystem `demo.py ingest` and `restore`, before and after the integration | Both runs delivered and restored 3/3 SOP instances after simulated source loss. The two-series post-integration run passed. |
+| Existing `scripts/recovery-drill.sh` | Fresh S3 archive rebuild and catalogue-free replay both restored all three instances. The copied S3 keys and object bytes matched the source bucket. |
+| Compose readiness and authenticated API setup | All pinned services became healthy. Initial API-created routes were listed but the C-STORE association aborted before a status; restarting Karnak loaded the routes and resolved the issue. |
+| `karnak-demo.py ingest`, `s3`, `report` | All three C-STORE responses were `0x0000`. QIDO and S3 contained the expected two series and all three SOP UIDs. The actual Mailpit HTML reported zero errors and zero warnings. |
+| `karnak-demo.py ingest --issue`, `s3`, `report` | Three `0x0000` responses and complete QIDO/S3 evidence. The HTML identified Type 1 Conversion Type `(0008,0064)` missing in all three instances, with three errors and zero warnings. |
+| Direct S3 dataset comparison for both studies | 6/6 preserved every dataset attribute and pixel byte, including Patient ID, issuer and the private block. All 6/6 encoded datasets were identical after skipping the Part 10 file meta. All used Explicit VR Little Endian. Complete Part 10 files matched 0/6. |
+| WADO and independent C-STORE restoration with Karnak stopped | Both three-instance studies were retrieved after deleting their synthetic sources. WADO and receiver outputs each preserved 6/6 SOP UIDs, transfer syntaxes, full dataset attributes and pixel bytes. The issuer already present in these fixtures was preserved. |
+| Mailpit stopped | Three `0x0000` responses and 3/3 matching objects in S3. Karnak logged a send error for the exact study. No matching mail arrived within 75 seconds after Mailpit returned. The release removes the in-memory study batch before the send attempt. |
+| dcm4chee stopped | Karnak logged a connection failure and returned `0x0110`. The separate virtual report was captured. QIDO still found no study after the archive returned and before source resend. Resending the same UID returned `0x0000` and the object was verified in S3. |
+| Silo stopped while dcm4chee stayed online | dcm4chee actually replied `0x0110` due to failed S3 access. Karnak returned `0x0110` and the virtual destination still sent a passing HTML report. |
+| Stop and recreate Karnak after PostgreSQL and Redis restart | The API still listed the source and both destinations. Configured-AE C-ECHO passed. A fresh study returned three `0x0000` responses, matched all three S3 datasets, and produced a passing HTML report. |
+| Direct synthetic STOW-RS to dcm4chee | HTTP 200 referenced three accepted instances. QIDO and direct S3 verification passed. That request used the archive endpoint and bypassed Karnak. |
+| Deterministic quality checks | 16 unit tests, Python compilation, shell syntax, six Compose combinations, and the Git secret scan passed. |
+
+The initial reference fixture lacked optional attributes from the SC Image
+module and Karnak reported it missing, citing Document Class Code Sequence
+and View Code Sequence. The final reference adds the applicable Type 3 Date
+and Time of Secondary Capture. The altered fixture differs by removing
+Type 1 Conversion Type and generating fresh identifiers. [DICOM PS3.3 C.8.6](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.6.html)
+
+Evidence in this checkout is under `data/run-karnak-fp_hlcc3` (reference),
+`data/run-karnak-vzcztunh` (missing Conversion Type),
+`data/run-karnak-fcy6_ufg` (SMTP outage),
+`data/run-karnak-6hzxrf87` (archive stopped),
+`data/run-karnak-cbzuu8kw` (storage refusal) and
+`data/archive-dr-vWL6uSMb` (existing recovery drill). These are local,
+synthetic, Git-ignored artifacts. See the [runbook](karnak.md) for reproduction.

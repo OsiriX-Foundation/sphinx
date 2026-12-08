@@ -107,6 +107,13 @@ The [fresh-environment recovery drill](docs/recovery-drill.md) exports
 backups and rebuilds the S3 archive in a separate project. It also tests
 re-ingesting bucket objects into a clean catalogue.
 
+## Optional Karnak validation gateway
+
+The [Karnak runbook](docs/karnak.md) adds an isolated C-STORE gateway in front
+of the S3-backed archive. One destination forwards to dcm4chee. The other
+sends the native HTML conformance report to local Mailpit. The original
+direct ingest and recovery commands remain available.
+
 ## Stop
 
 ```sh

@@ -23,3 +23,21 @@ The test uses a pinned 5.35.2 set from the upstream release. All three images
 publish native ARM64 manifests. An unauthenticated archive with loopback-only
 ports is sufficient for disposable synthetic data. The catalogue and LDAP
 configuration remain recovery dependencies. [Upstream release](https://github.com/dcm4che/dcm4chee-arc-light/releases/tag/5.35.2)
+
+# ADR-002 · Optional Karnak ingestion and validation
+
+**Status** · Accepted for the local synthetic demonstrator. Runtime evidence
+is recorded in [test results](test-results.md#karnak-integration--8-december-2026).
+
+Use Karnak v2.0.1 as an optional C-STORE gateway with two destinations.
+dcm4chee remains the archive and retrieval backend. A real destination
+forwards the received dataset without transformation. A virtual destination
+runs Karnak's native validator and delivers HTML reports through local
+SMTP capture. Recoverable objects remain eligible for storage when the
+validator identifies conformance problems.
+
+Assess source acknowledgment, archive completeness, conformance and report
+delivery separately. Archive and recovery retain their existing PostgreSQL,
+LDAP and storage dependencies. Once objects are archived, the recovery
+procedure runs with Karnak stopped. The proposed RIS STOW-RS path may use
+the archive directly. [Karnak runbook](karnak.md)

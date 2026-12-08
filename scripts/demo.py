@@ -141,9 +141,10 @@ def check_objects(paths, expected, label):
 
 
 @contextmanager
-def association(port, title, contexts, calling_title):
+def association(port, title, contexts, calling_title, *, dimse_timeout=5):
     ae = AE(ae_title=calling_title)
-    ae.acse_timeout = ae.dimse_timeout = ae.network_timeout = 5
+    ae.acse_timeout = 5
+    ae.dimse_timeout = ae.network_timeout = dimse_timeout
     for uid, syntax in contexts:
         ae.add_requested_context(uid, syntax)
     assoc = ae.associate(HOST, port, ae_title=title)
@@ -161,8 +162,8 @@ def require_success(status, operation):
         raise RuntimeError(f"{operation} failed: {status!s}")
 
 
-def echo(port, title):
-    with association(port, title, [(Verification, ImplicitVRLittleEndian)], "SPHINX_TEST") as assoc:
+def echo(port, title, calling_title="SPHINX_TEST"):
+    with association(port, title, [(Verification, ImplicitVRLittleEndian)], calling_title) as assoc:
         require_success(assoc.send_c_echo(), f"C-ECHO to {title}")
 
 

@@ -1,0 +1,74 @@
+# Apply after compose.yaml, compose.s3.yaml and compose.deploy.yaml.
+name: sphinx-karnak-demo
+
+services:
+  arc:
+    ports: !override
+      - "127.0.0.1:29080:8080"
+      - "127.0.0.1:41112:11112"
+
+  karnak:
+    image: nroduit/karnak:v2.0.1
+    environment:
+      DB_HOST: karnak-db
+      DB_NAME: karnak
+      DB_USER: karnak
+      DB_PASSWORD: ${SPHINX_KARNAK_DB_PASSWORD:?Set SPHINX_KARNAK_DB_PASSWORD in .env.karnak}
+      DB_ENCRYPTION_KEY: ${SPHINX_KARNAK_DB_KEY:?Set SPHINX_KARNAK_DB_KEY in .env.karnak}
+      KARNAK_LOGIN_PASSWORD: ${SPHINX_KARNAK_ADMIN_PASSWORD:?Set SPHINX_KARNAK_ADMIN_PASSWORD in .env.karnak}
+      REDIS_HOST: karnak-cache
+      MAIL_SMTP_HOST: mailpit
+      MAIL_SMTP_PORT: "1025"
+      JAVA_OPTS: "-Dconformance-report.idle-timeout-seconds=5 -Dmail.sender=karnak@sphinx.test"
+    ports:
+      - "127.0.0.1:28080:8080"
+      - "127.0.0.1:11119:11119"
+    depends_on:
+      karnak-db:
+        condition: service_healthy
+      karnak-cache:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /actuator/health/readiness HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r status <&3
+          [[ "$$status" == HTTP/1.1\ 200\ * ]]
+      interval: 5s
+      timeout: 4s
+      start_period: 30s
+      retries: 24
+
+  karnak-db:
+    image: postgres:17.9-alpine
+    environment:
+      POSTGRES_DB: karnak
+      POSTGRES_USER: karnak
+      POSTGRES_PASSWORD: ${SPHINX_KARNAK_DB_PASSWORD:?Set SPHINX_KARNAK_DB_PASSWORD in .env.karnak}
+    volumes:
+      - karnak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "karnak", "-d", "karnak"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  karnak-cache:
+    image: redis:7.4.8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:28025:8025"
+
+volumes:
+  karnak-db-data:
