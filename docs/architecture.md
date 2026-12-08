@@ -22,6 +22,27 @@ The startup sequence creates the private bucket, binds the archive's storage
 descriptor to that bucket, and waits for dcm4chee to answer QIDO. Senders
 and clients use the archive endpoints directly. [Deployment runbook](deployment.md)
 
+## Optional Karnak gateway
+
+```mermaid
+flowchart LR
+    Source[DICOM source] -->|C-STORE| Karnak[Karnak forward node]
+    Karnak -->|Real C-STORE destination| Arc[dcm4chee archive]
+    Arc --> DB[(Catalogue)]
+    Arc --> S3[(Silo S3)]
+    Karnak -->|Virtual destination| Validator[Native DICOM Validator]
+    Validator -->|HTML via internal SMTP| Mailpit[Local Mailpit]
+    Arc -->|WADO-RS| Client[Restore client]
+    Client -->|C-STORE| Receiver[Independent receiver]
+```
+
+The optional project uses a dedicated PostgreSQL database for gateway
+configuration and Redis for cache. Source DIMSE status, archive
+completeness, validation findings and report delivery are separate checks.
+Direct archive C-STORE and DICOMweb remain available. Retrieval and restore
+use the archive, and the fresh-environment drill can recover the catalogue
+and objects or replay the objects with Karnak absent. [Karnak runbook](karnak.md)
+
 ## Filesystem baseline and recovery clients
 
 ```text

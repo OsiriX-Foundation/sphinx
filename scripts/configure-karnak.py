@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Create the two synthetic demo routes through the Karnak v2.0.1 API."""
+
+import argparse
+from base64 import b64encode
+from getpass import getpass
+import json
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+
+def configure(password, check_only):
+    headers = {
+        "Accept": "application/json;version=1",
+        "Content-Type": "application/json",
+        "Authorization": "Basic " + b64encode(f"admin:{password}".encode()).decode(),
+    }
+
+    def request(path, payload=None):
+        data = None if payload is None else json.dumps(payload).encode()
+        with urlopen(Request(f"http://127.0.0.1:28080{path}", data, headers), timeout=15) as response:
+            return [] if response.status == 204 else json.load(response)
+
+    def ensure(path, key, settings):
+        matches = [item for item in request(path) if item[key] == settings[key]]
+        if not matches and not check_only:
+            matches = [request(path, settings)]
+        if len(matches) != 1 or any(matches[0].get(k) != v for k, v in settings.items()):
+            raise ValueError(f"{path}: missing, duplicate or different configuration for {settings[key]}")
+        return matches[0]["uuid"]
+
+    root = "/api/forward-nodes"
+    node = ensure(root, "fwdAeTitle", {"fwdAeTitle": "SPHINX_KARNAK"})
+    sources = f"{root}/{node}/source-nodes"
+    ensure(sources, "aeTitle", {
+        "aeTitle": "SPHINX_SOURCE", "checkHostname": False,
+    })
+    if len(request(sources)) != 1:
+        raise ValueError("The demo forward node has unexpected sources")
+    path = f"{root}/{node}/destinations"
+    defaults = {
+        "destinationType": "dicom", "activate": True, "desidentification": False,
+        "activateTagMorphing": False, "filterBySOPClasses": False,
+        "activateNotification": False, "transferSyntax": None,
+    }
+    ensure(path, "description", defaults | {
+        "description": "SPHINX_ARCHIVE", "aeTitle": "DCM4CHEE", "hostname": "arc",
+        "port": 11112, "virtualDestination": False, "buildConformanceReport": False,
+    })
+    # The DICOM destination form still requires addressing fields for a virtual route.
+    ensure(path, "description", defaults | {
+        "description": "SPHINX_VALIDATION", "aeTitle": "SPHINX_VALIDATE",
+        "hostname": "127.0.0.1", "port": 9, "virtualDestination": True,
+        "buildConformanceReport": True, "checkValueConformity": True,
+        "deepSequenceValidation": True, "conformanceReportNotify": "validation@sphinx.test",
+    })
+    destinations = request(path)
+    if {item["description"] for item in destinations} != {"SPHINX_ARCHIVE", "SPHINX_VALIDATION"}:
+        raise ValueError("The demo forward node has unexpected destinations")
+    print("SPHINX_KARNAK source and both destinations verified")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Verify existing configuration without changing it")
+    args = parser.parse_args()
+    try:
+        configure(getpass("Karnak admin password: "), args.check)
+    except HTTPError as error:
+        parser.exit(1, f"Karnak API returned HTTP {error.code} for {error.url}\n")
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"Karnak setup failed: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
