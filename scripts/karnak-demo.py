@@ -20,17 +20,13 @@ from pydicom.uid import ExplicitVRLittleEndian, SecondaryCaptureImageStorage
 os.environ.setdefault("SPHINX_HTTP_PORT", "29080")
 os.environ.setdefault("SPHINX_DICOM_PORT", "41112")
 import demo
+from s3_verify import verify_s3
 
 GATEWAY_AE = "SPHINX_KARNAK"
 GATEWAY_PORT = 11119
 SOURCE_AE = "SPHINX_SOURCE"
 MAILPIT = "http://127.0.0.1:28025"
 CONVERSION_TYPE = "(0008,0064)"
-COMPOSE = [
-    "docker", "compose", "-p", "sphinx-karnak-demo", "--env-file", ".env", "--env-file", ".env.karnak",
-    "-f", "compose.yaml", "-f", "compose.s3.yaml", "-f", "compose.deploy.yaml",
-    "-f", "compose.karnak.yaml",
-]
 
 
 def make_fixture(issue, single):
@@ -182,54 +178,6 @@ def wait_report(run, manifest, timeout, absent):
                 return
             raise RuntimeError(f"No matching native HTML report within {timeout} seconds")
         time.sleep(2)
-
-
-def dataset_bytes(path):
-    with path.open("rb") as stream:
-        metadata = dcmread(stream, stop_before_pixels=True).file_meta
-        # The fixture and archive both write the Part 10 group length at byte 132.
-        # Its value counts the file meta elements following the 12-byte UL element.
-        stream.seek(144 + metadata.FileMetaInformationGroupLength)
-        return stream.read()
-
-
-def verify_s3(run, manifest):
-    demo.search(manifest)
-    series = demo.qido(f"/studies/{manifest['study']}/series")
-    expected_series = {item["series"] for item in manifest["instances"].values()}
-    if sorted(row[demo.SERIES_UID]["Value"][0] for row in series) != sorted(expected_series):
-        raise ValueError("QIDO series query did not match the manifest")
-    sql = """
-        SELECT l.storage_path FROM location l
-        JOIN instance i ON i.pk = l.instance_fk
-        JOIN series se ON se.pk = i.series_fk JOIN study st ON st.pk = se.study_fk
-        WHERE st.study_iuid = :'study_uid' AND l.storage_id = 'fs1'
-        ORDER BY i.sop_iuid;
-    """
-    keys = subprocess.check_output(COMPOSE + [
-        "exec", "-T", "db", "psql", "-X", "-U", "pacs", "-d", "pacsdb", "-At",
-        "-v", "ON_ERROR_STOP=1", "-v", f"study_uid={manifest['study']}",
-    ], input=sql, text=True, timeout=20).splitlines()
-    if len(set(keys)) != len(keys) or len(keys) != len(manifest["instances"]):
-        raise ValueError(f"Unexpected S3 location count: {len(keys)}")
-    s3 = Path(tempfile.mkdtemp(prefix="karnak-s3-", dir=run))
-    (s3 / "keys.txt").write_text("\n".join(keys) + "\n")
-    for number, key in enumerate(keys, 1):
-        with (s3 / f"{number}.dcm").open("wb") as stream:
-            subprocess.run(COMPOSE + [
-                "exec", "-T", "s3", "sh", "-ec",
-                'export MC_HOST_sphinx="http://$MINIO_ROOT_USER:$MINIO_ROOT_PASSWORD@127.0.0.1:9000"; '
-                'exec mc cat "sphinx/sphinx-dicom/$1"', "sh", key,
-            ], stdin=subprocess.DEVNULL, stdout=stream, check=True, timeout=20)
-    objects = sorted(s3.glob("*.dcm"))
-    expected = manifest["instances"]
-    demo.check_objects(objects, expected, "S3 objects")
-    originals = {dcmread(path).SOPInstanceUID: path for path in demo.files(run / "source")}
-    if originals:
-        exact = sum(dataset_bytes(originals[dcmread(path).SOPInstanceUID]) == dataset_bytes(path)
-                    for path in objects)
-        print(f"  Byte-identical encoded datasets, excluding Part 10 headers: {exact}/{len(objects)}")
-    print(f"S3 evidence: {s3}")
 
 
 def main():

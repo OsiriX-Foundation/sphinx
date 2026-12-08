@@ -87,14 +87,16 @@ def fingerprint(path):
     ):
         raise ValueError(f"Inconsistent file meta in {path}")
     elements = ds.to_json_dict()
-    del elements["7FE00010"]
+    elements.pop("7FE00010", None)
+    # Encapsulated documents and structured reports have no Pixel Data.
+    # Their content remains in the per-attribute fingerprints.
     return {
         "study": str(ds.StudyInstanceUID),
         "series": str(ds.SeriesInstanceUID),
         "sop": str(ds.SOPInstanceUID),
         "transfer_syntax": str(ds.file_meta.TransferSyntaxUID),
         "file_sha256": digest(raw),
-        "pixel_sha256": digest(ds.PixelData),
+        "pixel_sha256": digest(ds.PixelData) if "PixelData" in ds else None,
         "attributes": {
             tag: digest(json.dumps(value, sort_keys=True).encode()) for tag, value in elements.items()
         },
@@ -129,7 +131,7 @@ def check_objects(paths, expected, label):
         exact_files += recovered["file_sha256"] == original["file_sha256"]
         exact_datasets += recovered["attributes"] == original["attributes"]
         preserved_syntaxes += recovered["transfer_syntax"] == original["transfer_syntax"]
-    print(f"{label}: {len(actual)} instances with matching UIDs, original attributes and pixel bytes")
+    print(f"{label}: {len(actual)} instances with matching UIDs, original attributes and any encoded pixel data")
     print(f"  Byte-identical Part 10 files: {exact_files}/{len(actual)}")
     print(f"  Same full dataset attributes and pixel bytes: {exact_datasets}/{len(actual)}")
     print(f"  Original transfer syntax preserved: {preserved_syntaxes}/{len(actual)}")
@@ -167,11 +169,11 @@ def echo(port, title, calling_title="SPHINX_TEST"):
         require_success(assoc.send_c_echo(), f"C-ECHO to {title}")
 
 
-def send(paths, port, title, calling_title):
+def send(paths, port, title, calling_title, *, dimse_timeout=5):
     datasets = [dcmread(path) for path in paths]
     # Offer the on-disk syntax for each instance. No transcoding in the test client.
     contexts = {(ds.SOPClassUID, ds.file_meta.TransferSyntaxUID) for ds in datasets}
-    with association(port, title, contexts, calling_title) as assoc:
+    with association(port, title, contexts, calling_title, dimse_timeout=dimse_timeout) as assoc:
         accepted = {(cx.abstract_syntax, cx.transfer_syntax[0]) for cx in assoc.accepted_contexts}
         if not contexts <= accepted:
             raise RuntimeError(f"{title} did not accept the input transfer syntax")
@@ -310,6 +312,7 @@ def restore(path, manifest, keep_source=False):
             finally:
                 if receiver.poll() is None:
                     receiver.terminate()
+    return attempt
 
 
 def main():

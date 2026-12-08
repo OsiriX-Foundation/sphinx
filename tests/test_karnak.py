@@ -12,7 +12,8 @@ class NativeReportTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         runner = Path(__file__).resolve().parents[1] / "scripts" / "karnak-demo.py"
-        with patch.dict(os.environ), patch.dict(sys.modules, {"demo": demo}):
+        scripts_path = [str(runner.parent), *sys.path]
+        with patch.dict(os.environ), patch.dict(sys.modules, {"demo": demo}), patch.object(sys, "path", scripts_path):
             cls.check_report = staticmethod(runpy.run_path(str(runner))["check_report"])
 
     def test_requires_the_intended_finding_in_the_native_report(self):

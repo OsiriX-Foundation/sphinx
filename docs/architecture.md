@@ -64,6 +64,16 @@ independent Compose projects. They exercise the same archive and storage
 components. The Python runner generates synthetic fixtures and verifies
 their recovery from those services.
 
+The [interoperability matrix](test-results.md#dicom-interoperability-and-preservation--8-december-2026)
+uses the existing S3 deployment to exercise direct archive C-STORE,
+Karnak C-STORE, and direct STOW-RS. It compares QIDO's instance-to-series
+mapping, direct S3 objects, WADO exports and the independent receiver.
+The checks measure transfer syntax, parsed attributes, encoded pixel
+data, decoded image samples, and full Part 10 identity separately. An SR
+can retain its complete content and references when the archive rewrites
+the encoding of its sequences. Keep that distinction when choosing a
+preservation check for a future signed report format.
+
 ## Catalogue and object storage
 
 PostgreSQL links study and series records to instances and their locations.

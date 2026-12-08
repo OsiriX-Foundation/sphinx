@@ -201,3 +201,96 @@ Evidence in this checkout is under `data/run-karnak-fp_hlcc3` (reference),
 `data/run-karnak-cbzuu8kw` (storage refusal) and
 `data/archive-dr-vWL6uSMb` (existing recovery drill). These are local,
 synthetic, Git-ignored artifacts. See the [runbook](karnak.md) for reproduction.
+
+## DICOM interoperability and preservation · 8 December 2026
+
+### Fixtures and reproduction
+
+The interoperability runner creates original synthetic objects. CT uses
+signed 12-bit samples and MR uses unsigned 12-bit samples in 16-bit pixel
+containers. Each modality has two series of two single-frame 96 × 96
+phantom images, with geometry and acquisition or reconstruction metadata.
+One series per modality uses Explicit VR Little Endian. The other uses
+JPEG 2000 Lossless for CT (`1.2.840.10008.1.2.4.90`) or JPEG-LS Lossless for
+MR (`1.2.840.10008.1.2.4.80`). Source compression is tested by decoding each
+fixture and comparing it to the generated array before ingest.
+
+Each CT study also contains an original one-page synthetic Encapsulated
+PDF and a Basic Text SR in separate series. The SR has a text item and an
+image reference into the CT study. It has no signer. The code creates all
+pixels, identifiers, private test values and report text under the
+repository's [MIT license](../LICENSE). The fixture uses no external
+scan, patient record, de-identified sample, or third-party PDF. Raw objects,
+manifests, reports and logs are Git-ignored. These are transport and
+preservation fixtures for classic DICOM IODs. Vendor acquisitions,
+clinical content, enhanced or multiframe images, and signed report
+preservation remain open. [DICOM CT](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.2.html) ·
+[DICOM MR](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.8.3.html) ·
+[Encapsulated documents](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.24.2.html) ·
+[SR content](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.17.3.html)
+
+Use the [local Karnak runbook](karnak.md) to start and configure the existing
+`sphinx-karnak-demo` project. The optional generator dependencies use Python
+3.12 or newer. The test ran on ARM64 Python 3.13.16 with the pinned codec
+libraries listed in `requirements-interop.txt`.
+
+```sh
+.venv/bin/python -m pip install -r requirements-interop.txt
+.venv/bin/python scripts/interop.py
+# Or run just the JPEG 2000 study with the report objects through Karnak.
+.venv/bin/python scripts/interop.py --study CT --route karnak
+```
+
+The runner uses fresh UIDs for each case. It retains source files for
+direct comparison and saves each result under the printed run directory.
+It verifies the exact SOP UID set and series relationships, checks every
+original dataset attribute, compares encoded Pixel Data and hashes of
+full files, and checks decoded image samples at S3, WADO and the independent
+receiver. PDF bytes and the nested SR content and references are covered by
+the attribute comparison. Direct S3 verification also measures raw dataset
+identity after excluding the Part 10 header.
+
+On workstations that use an `uv` virtual environment without pip, install
+with `uv pip install --python .venv/bin/python -r requirements-interop.txt`.
+
+### Observed results
+
+| Route | CT, JPEG 2000, PDF and SR | MR and JPEG-LS |
+| --- | --- | --- |
+| Direct C-STORE to dcm4chee | 6/6 C-STORE success, archived and independently restored | 4/4 C-STORE success, archived and independently restored |
+| C-STORE through Karnak v2.0.1 | 6/6 C-STORE success, archived and independently restored | 4/4 C-STORE success, archived and independently restored |
+| Direct STOW-RS | HTTP 200 with all 6 expected SOP UIDs, archived and independently restored | HTTP 200 with all 4 expected SOP UIDs, archived and independently restored |
+
+At each of the S3, WADO and independent receiver checkpoints, 30/30 objects
+preserved the transfer syntax and original attribute values, and 24/24
+images preserved encoded Pixel Data and exactly matched decoded samples.
+The six report objects retained their payloads. Complete Part 10 files
+matched 0/30 at each checkpoint. The tested routes produced no added or
+changed dataset attributes.
+
+Encoded datasets outside Part 10 file meta matched 27/30 at each
+checkpoint. Each of the three Basic Text SR instances already differed in
+its S3 copy, including on both routes that bypassed Karnak. A wire-encoding
+audit showed defined-length sequences and items rewritten with undefined
+lengths and delimiters. Re-encoding both forms with the same sequence
+length rules made their dataset bytes identical. The text tree, image
+reference, and Explicit VR Little Endian transfer syntax were preserved.
+All three PDF payloads were byte-identical. No additional attribute
+coercion or pixel transcoding was observed for these fixtures.
+
+Karnak-forwarded CT and MR studies also restored with Karnak stopped.
+The native MR report had zero errors and warnings. The CT study report
+showed 15 errors and two warnings, all on the Basic Text SR. Examples
+include graphic, temporal and measured-value attributes on content
+items whose value types are CONTAINER, TEXT and IMAGE. The independent
+`dciodvfy` checker from dicom3tools 20260927 found no errors in the 30 final
+source objects. It warned about unknown laterality, the intentional
+private marker and the local synthetic SR coding scheme. An earlier SR
+fixture had two missing Type 2 sequences, which were added before the final
+matrix. The remaining Karnak findings and the preservation results are
+separate observations. [SR value types](https://dicom.nema.org/medical/dicom/current/output/chtml/part03/sect_C.17.3.2.html) ·
+[dicom3tools](https://dclunie.com/dicom3tools.html)
+
+The local matrix, source validation output, encoding audit, native HTML,
+and restore logs are in the Git-ignored run directories and
+`data/interop-evidence/`.
