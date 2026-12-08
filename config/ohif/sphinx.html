@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPHINX · Technical demonstrator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #132d37;
+      --muted: #465e67;
+      --accent: #006963;
+      --line: #cddbdc;
+      background: #f3f7f7;
+      color: var(--ink);
+      font: 16px/1.55 system-ui, sans-serif;
+    }
+    body { margin: 0; }
+    header, main { padding-inline: max(1.25rem, calc((100% - 65rem) / 2)); }
+    header { background: #102c37; color: #fff; padding-block: 2rem; }
+    header p { color: #b8d5d7; margin: 0; }
+    h1 { margin: .2rem 0; font-size: clamp(2.4rem, 8vw, 4.25rem); line-height: 1.05; }
+    h2 { font-size: 1.16rem; margin: 0 0 .75rem; }
+    main { padding-block: 1.5rem 2rem; }
+    .summary, .workflow {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    }
+    section, .workflow > li {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      padding: 1rem 1.25rem;
+    }
+    section + section, .summary + section { margin-top: 1rem; }
+    .summary section + section { margin-top: 0; }
+    dl { margin: 0; }
+    dt { color: var(--muted); font-size: .9rem; }
+    dd { margin: 0 0 .65rem; font-weight: 650; }
+    .links { display: grid; gap: .45rem; }
+    a { color: var(--accent); text-underline-offset: .2em; font-weight: 650; width: fit-content; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .workflow { margin: 0; padding: 0; list-style: none; }
+    .workflow[hidden] { display: none; }
+    .workflow > li { padding: .65rem .85rem; }
+    .workflow strong, .workflow code { display: block; }
+    code { color: var(--muted); overflow-wrap: anywhere; }
+    #command { margin: 0 0 .85rem; }
+    .note { color: var(--muted); font-size: .89rem; margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <p>Fondation OsiriX · Phase 1 technical demonstrator</p>
+    <h1>SPHINX</h1>
+    <p>DICOM Backup &amp; Disaster Recovery</p>
+  </header>
+  <main>
+    <div class="summary">
+      <section aria-labelledby="summary-title">
+        <h2 id="summary-title">System overview</h2>
+        <dl>
+          <dt>Demo profile</dt>
+          <dd id="profile">Other archive</dd>
+          <dt>OHIF and archive query</dt>
+          <dd id="live" role="status">Checking…</dd>
+          <dt>Studies from live QIDO</dt>
+          <dd id="studies">Checking…</dd>
+          <dt>Series and instances in the returned studies</dt>
+          <dd id="counts">Checking…</dd>
+        </dl>
+        <p class="note">Use the terminal status check for Karnak, Mailpit, databases and storage access.</p>
+      </section>
+      <section aria-labelledby="links-title">
+        <h2 id="links-title">Open a service</h2>
+        <nav class="links" aria-label="Local services">
+          <a href="/">OHIF study list</a>
+          <a href="/dcm4chee-arc/aets/DCM4CHEE/rs/studies?limit=1">dcm4chee DICOMweb sample</a>
+          <a id="karnak" hidden>Karnak administration</a>
+          <a id="mailpit" hidden>Mailpit validation reports</a>
+        </nav>
+        <p class="note">Find the SPHINX phantom in OHIF. The dashboard displays aggregate query results only.</p>
+      </section>
+    </div>
+    <section aria-labelledby="workflow-title">
+      <h2 id="workflow-title">Demonstration workflow</h2>
+      <p id="command"><code>bash scripts/sphinx-demo.sh &lt;local|exoscale&gt; COMMAND</code></p>
+      <ol class="workflow">
+        <li><strong>Ingest</strong><code>ingest mr</code></li>
+        <li><strong>Validate</strong><code>validate</code></li>
+        <li><strong>Verify archive</strong><code>verify</code></li>
+        <li><strong>View</strong><a href="/">Open the OHIF worklist</a></li>
+        <li><strong>Restore and verify</strong><code>restore</code></li>
+      </ol>
+      <p class="note">The terminal reports independent restoration results and the evidence directory after each run.</p>
+    </section>
+  </main>
+  <script>
+    const profiles = {
+      3000: { label: 'Local Silo', mode: 'local', karnak: 28080, mailpit: 28025 },
+      3301: { label: 'Exoscale SOS', mode: 'exoscale', karnak: 38080, mailpit: 38025 },
+      3302: { label: 'Catalogue-free replay · local filesystem' },
+    };
+    const profile = profiles[location.port];
+    if (profile) {
+      document.querySelector('#profile').textContent = profile.label;
+      if (profile.mode) {
+        document.querySelector('#command code').textContent =
+          'bash scripts/sphinx-demo.sh ' + profile.mode + ' COMMAND';
+        for (const service of ['karnak', 'mailpit']) {
+          const link = document.getElementById(service);
+          link.href = 'http://127.0.0.1:' + profile[service] + '/';
+          link.hidden = false;
+        }
+      } else {
+        document.querySelector('#workflow-title').textContent = 'Recovered archive';
+        document.querySelector('#command').textContent =
+          'Use the worklist to compare studies against their recorded recovery evidence.';
+        document.querySelector('.workflow').hidden = true;
+      }
+    }
+
+    async function checkArchive() {
+      const studies = document.querySelector('#studies');
+      const live = document.querySelector('#live');
+      const counts = document.querySelector('#counts');
+      try {
+        const [config, query] = await Promise.all([
+          fetch('/app-config.js', { signal: AbortSignal.timeout(6000) }),
+          fetch('/dcm4chee-arc/aets/DCM4CHEE/rs/studies?limit=100&includefield=00201206,00201208', {
+            headers: { Accept: 'application/dicom+json' },
+            signal: AbortSignal.timeout(6000),
+          }),
+        ]);
+        if (!config.ok || !query.ok) throw new Error('HTTP readiness check failed');
+        const rows = query.status === 204 ? [] : await query.json();
+        if (!Array.isArray(rows)) throw new Error('Unexpected QIDO result');
+        studies.textContent = rows.length === 100 ? '100 or more' : String(rows.length);
+        const totals = ['00201206', '00201208'].map(tag => {
+          const values = rows.map(row => row[tag]?.Value?.[0]);
+          return values.every(value => /^\d+$/.test(value))
+            ? values.reduce((sum, value) => sum + Number(value), 0)
+            : null;
+        });
+        counts.textContent = totals.includes(null) ? 'Unavailable'
+          : totals[0] + ' series · ' + totals[1] + ' instances';
+        live.textContent = 'Available';
+      } catch {
+        live.textContent = 'Check failed';
+        studies.textContent = 'Unavailable';
+        counts.textContent = 'Unavailable';
+      }
+    }
+    checkArchive();
+  </script>
+</body>
+</html>

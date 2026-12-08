@@ -1,5 +1,6 @@
 """Verify QIDO coverage and download an archived study directly from S3."""
 
+from contextlib import contextmanager
 from pathlib import Path
 import os
 import re
@@ -43,7 +44,8 @@ def compare_dataset_bytes(source_paths, recovered_paths, label):
         print(f"  Different dataset encoding: {', '.join(sorted(encoded_differences))}")
 
 
-def download_sos(keys, destination):
+@contextmanager
+def sos_client(keys=()):
     endpoint = os.environ.get("SPHINX_SOS_ENDPOINT", "")
     region = os.environ.get("SPHINX_SOS_REGION", "")
     bucket = os.environ.get("SPHINX_SOS_BUCKET", "")
@@ -73,13 +75,28 @@ def download_sos(keys, destination):
         # Explicit settings keep the verifier independent of ambient AWS profiles.
         env.update(auth, AWS_CONFIG_FILE=str(config), AWS_SHARED_CREDENTIALS_FILE=os.devnull,
                    AWS_EC2_METADATA_DISABLED="true", AWS_MAX_ATTEMPTS="2")
+        command = [
+            "aws", "--no-cli-pager", "--endpoint-url", endpoint, "--region", region,
+            "--cli-connect-timeout", "5", "--cli-read-timeout", "20", "s3api",
+        ]
+        yield command, env, bucket, prefix
+
+
+def download_sos(keys, destination):
+    with sos_client(keys) as (command, env, bucket, _):
         for number, key in enumerate(keys, 1):
-            subprocess.run([
-                "aws", "--no-cli-pager", "--endpoint-url", endpoint, "--region", region,
-                "--cli-connect-timeout", "5", "--cli-read-timeout", "20",
-                "s3api", "get-object", "--bucket", bucket, "--key", key,
-                str(destination / f"{number}.dcm"),
+            subprocess.run(command + [
+                "get-object", "--bucket", bucket, "--key", key, str(destination / f"{number}.dcm"),
             ], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, check=True, timeout=60)
+
+
+def check_sos():
+    with sos_client() as (command, env, bucket, prefix):
+        subprocess.run(command + [
+            "list-objects-v2", "--bucket", bucket, "--prefix", f"{prefix}/" if prefix else "",
+            "--max-keys", "1",
+        ], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, check=True, timeout=30)
+    print("Exoscale SOS: authenticated test-prefix listing passed")
 
 
 def verify_s3(run, manifest, compose=None):

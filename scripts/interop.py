@@ -191,10 +191,7 @@ def verify_decoded(source_paths, recovered_paths, label):
     print(f"{label}: {count}/{len(source)} decoded pixel arrays equal")
 
 
-def exercise(modality, route):
-    run, manifest = fixture(modality, route)
-    print(f"{modality} via {route}: {run}", flush=True)
-    paths = demo.files(run / "source")
+def send_to_route(paths, manifest, route):
     if route == "direct":
         demo.send(paths, demo.ARCHIVE_PORT, demo.ARCHIVE_AE, "SPHINX_SOURCE")
     elif route == "karnak":
@@ -203,6 +200,12 @@ def exercise(modality, route):
     else:
         stow(paths, manifest)
 
+
+def exercise(modality, route):
+    run, manifest = fixture(modality, route)
+    print(f"{modality} via {route}: {run}", flush=True)
+    paths = demo.files(run / "source")
+    send_to_route(paths, manifest, route)
     s3 = verify_s3(run, manifest)
     verify_decoded(paths, s3.glob("*.dcm"), "S3 objects")
     attempt = demo.restore(run, manifest, keep_source=True)

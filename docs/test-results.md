@@ -410,3 +410,51 @@ Local evidence under `data/ohif-evidence/` includes `study-list.png`,
 `recovered-ct.png`, `recovered-mr.png`, `sos-pdf.png`,
 `browser-final-matrix.log`, `sos-and-replay-verification.log` and
 `fresh-sos-replay.log`. Screenshots and runtime files are Git-ignored.
+
+## SPHINX integrated meeting rehearsal · 8 December 2026
+
+The integrated runner was exercised on the Apple Silicon Mac with Docker
+Engine 29.10.0, Compose v5.8.0 and Chrome 158.0.8127.88. It reused
+dcm4chee 5.35.2, Karnak 2.0.1 and OHIF 3.13.18. Each profile seeded CT,
+MR, reference and intentional-issue studies. A second seed run verified
+and reused all four exact study UIDs in each archive.
+
+| Check | Exoscale SOS | Local Silo |
+| --- | --- | --- |
+| Startup and status | Compose health, QIDO, archive C-ECHO, Karnak listener and destination C-ECHO, Mailpit, authorized SOS prefix listing and OHIF passed | Same checks using the isolated Silo bucket and cached images |
+| Fresh MR through Karnak | 4/4 C-STORE success responses, 2 series, 4 standalone DICOM objects independently downloaded, 4 decoded arrays matched | 4/4 C-STORE success responses, same catalogue and object checks for a different synthetic study |
+| Native MR report | Zero errors and warnings, actual message observed after 52.43 s of polling | Zero errors and warnings, actual message observed after 50.43 s of polling |
+| Standard MR restore | 4/4 SOPs, 46,338 bytes received, 1.14 s of WADO, C-STORE and integrity checks | 4/4 SOPs, 46,338 bytes received, 0.67 s |
+| Intentional conformance failure | Three missing Conversion Type errors, 3/3 archived and restored, 6,486 bytes received in 0.91 s | Same issue on separate UIDs, 3/3 archived and restored, 6,486 bytes received in 0.60 s |
+| Browser | Worklist and seeded CT and freshly ingested MR rendered in Chrome with original JPEG 2000 and JPEG-LS frames | Seeded CT and MR rendered with both native syntaxes without SOS |
+| Recovery independence | Fresh recovered archive supplied OHIF and the independent receiver without Karnak | Both Karnak and OHIF were stopped. WADO and independent restoration verified a complete four-instance MR in 0.68 s |
+
+The new SOS CT also preserved all six instances in S3, WADO and the independent
+receiver, including the Encapsulated PDF and Basic Text SR. The four decoded
+image arrays and original transfer syntaxes matched. The CT report recorded
+15 errors and two warnings for Basic Text SR as in the earlier matrix.
+The viewer continues to have a separate Basic Text SR rendering limitation.
+
+The first parallel rehearsal OOM-killed the SOS archive on the 5.76 GiB
+Docker VM. The sender saw `0x0110` for the failed C-STORE. The isolated
+Silo demo was completed and stopped, then SOS was restarted and the
+rehearsal passed. The runner now checks the archive route from Karnak's
+pinned C-ECHO API. The archived MRI, report and receiver timings are from
+the successful rehearse-through, and the original full SOP set was
+verified before counting it as stored.
+
+The timed catalogue-free rehearsal started a fresh local archive from the
+independently downloaded SOS inventory, with an empty catalogue confirmed
+by QIDO. The six studies totalled 30 source objects and 293,612 bytes.
+Archive startup took **26.48 s**. Re-ingestion and QIDO coverage checks
+took **3.19 s**. WADO and independent C-STORE receiver checks took **5.15 s**.
+All 30 SOP instances, parsed original attributes and transfer syntaxes
+matched, along with encoded pixels and all 24 decoded image arrays.
+Chrome rendered recovered CT and MR from the fresh DICOMweb endpoint.
+The timings exclude the remote inventory and download from the earlier
+catalogue-loss exercise. They apply to this fixture set and this Mac.
+
+Local evidence under `data/demo-evidence/` includes the live rehearsal and
+replay logs, overview and study list, CT and MR slices, native pass/fail
+reports, and screenshots of the recorded SOS and independent receiver output.
+The primary SOS project and the recovered archive were left running.

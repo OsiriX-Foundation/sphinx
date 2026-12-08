@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash -n scripts/sphinx-demo.sh
 
 # Render with explicit non-secret values. Ignore any local .env file.
 export POSTGRES_PASSWORD=ci-postgres-placeholder
@@ -68,9 +69,15 @@ SPHINX_OHIF_PORT=3301 \
 SPHINX_OHIF_PORT=3302 \
     check 18080 21112 -f compose.yaml -f compose.recovery.yaml -f compose.ohif.yaml
 
-docker compose --env-file /dev/null -f compose.yaml -f compose.sos.yaml config --format json |
+SPHINX_SOS_BUCKET=osirix-sphinx SPHINX_SOS_CONFIRMED_BUCKET=osirix-sphinx SPHINX_SOS_PREFIX=phase1/ci \
+    docker compose --env-file /dev/null -f compose.yaml -f compose.sos.yaml config --format json |
     jq -e '
         .services.s3 == null and .services["bucket-init"] == null and
         .services.arc.depends_on["storage-init"].condition == "service_completed_successfully" and
-        .services["storage-init"].environment.SPHINX_S3_TLS_VERIFY == "true"
+        (.services["storage-init"].environment |
+            .SPHINX_S3_TLS_VERIFY == "true" and
+            .SPHINX_S3_BUCKET == "osirix-sphinx" and
+            .SPHINX_S3_CONFIRMED_BUCKET == "osirix-sphinx" and
+            .SPHINX_S3_PREFIX == "phase1/ci"
+        )
     ' >/dev/null
