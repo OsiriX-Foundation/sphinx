@@ -1,0 +1,31 @@
+# Apply to compose.yaml, optionally with compose.karnak.yaml before this file.
+# Use a dedicated project and a private, pre-provisioned SPHINX test bucket.
+name: sphinx-sos-test
+
+services:
+  arc:
+    ports: !override
+      - "127.0.0.1:39080:8080"
+      - "127.0.0.1:51112:11112"
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+
+  storage-init:
+    extends:
+      file: compose.storage.yaml
+      service: storage-init
+    depends_on:
+      ldap:
+        condition: service_healthy
+    environment:
+      SPHINX_S3_BACKEND: sos
+      SPHINX_S3_ENDPOINT: ${SPHINX_SOS_ENDPOINT:?Set the HTTPS SOS endpoint}
+      SPHINX_S3_REGION: ${SPHINX_SOS_REGION:?Set the SOS bucket zone}
+      SPHINX_S3_BUCKET: ${SPHINX_SOS_BUCKET:?Set the dedicated SPHINX SOS test bucket}
+      SPHINX_S3_CONFIRMED_BUCKET: ${SPHINX_SOS_CONFIRMED_BUCKET:-}
+      SPHINX_S3_ACCESS_KEY: ${SPHINX_SOS_ACCESS_KEY:?Set a restricted SOS access key}
+      SPHINX_S3_SECRET_KEY: ${SPHINX_SOS_SECRET_KEY:?Set the restricted SOS secret}
+      SPHINX_S3_ACCESS_MODE: ${SPHINX_SOS_ACCESS_MODE:-path}
+      SPHINX_S3_TLS_VERIFY: ${SPHINX_SOS_TLS_VERIFY:-true}
+      SPHINX_S3_PREFIX: ${SPHINX_SOS_PREFIX:-}

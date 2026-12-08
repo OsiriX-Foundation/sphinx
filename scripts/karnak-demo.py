@@ -16,16 +16,17 @@ from urllib.request import urlopen
 from pydicom import dcmread
 from pydicom.uid import ExplicitVRLittleEndian, SecondaryCaptureImageStorage
 
-# Use the isolated S3 deployment's loopback ports when reusing the archive client.
-os.environ.setdefault("SPHINX_HTTP_PORT", "29080")
-os.environ.setdefault("SPHINX_DICOM_PORT", "41112")
+# Use the selected S3 deployment's loopback ports when reusing the archive client.
+sos = os.environ.get("SPHINX_S3_BACKEND") == "sos"
+os.environ.setdefault("SPHINX_HTTP_PORT", "39080" if sos else "29080")
+os.environ.setdefault("SPHINX_DICOM_PORT", "51112" if sos else "41112")
 import demo
 from s3_verify import verify_s3
 
 GATEWAY_AE = "SPHINX_KARNAK"
-GATEWAY_PORT = 11119
+GATEWAY_PORT = int(os.environ.get("SPHINX_KARNAK_DICOM_PORT", "11119"))
 SOURCE_AE = "SPHINX_SOURCE"
-MAILPIT = "http://127.0.0.1:28025"
+MAILPIT = f"http://127.0.0.1:{int(os.environ.get('SPHINX_MAILPIT_HTTP_PORT', '28025'))}"
 CONVERSION_TYPE = "(0008,0064)"
 
 

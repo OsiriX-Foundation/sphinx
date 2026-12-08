@@ -8,14 +8,13 @@
   to one synthetic study. It did not demonstrate reconciliation against the
   lost catalogue, inventory at scale, duplicate/rejection handling, or
   restoration of catalogue-only metadata.
-- Exoscale SOS, storage versioning, bucket ACLs and credential rotation remain
-  untested. The drill reused the local configuration credentials in the fresh
-  project.
-- Evidence covers one synthetic study across two series of uncompressed,
-  single-frame Secondary Capture images. Compressed syntaxes and other IODs
-  remain untested. Source dataset bytes matched the S3 payloads after removing
-  Part 10 file headers. WADO added Issuer of Patient ID, and exact original
-  Part 10 preservation did not pass.
+- The [Exoscale SOS overlay](exoscale-sos.md) passed the remote path-style
+  matrix. Remote virtual-host addressing, credential rotation and active
+  retention or legal holds remain untested.
+- Local preservation evidence covers Secondary Capture and the synthetic
+  CT/MR, JPEG 2000, JPEG-LS, PDF and SR [interoperability matrix](test-results.md#dicom-interoperability-and-preservation--8-december-2026).
+  Vendor acquisitions, enhanced multiframe data, and signed report
+  preservation remain open.
 - See [test results](test-results.md) for the artifacts and verified outcomes.
 
 ## Karnak
@@ -32,8 +31,5 @@
   `0x0110`. Sender resend succeeded after service recovery. Source
   `0xA700` mapping for upstream timeouts, DICOM warning normalization,
   and a forced internal validator exception remain without runtime evidence.
-- The comparison covers synthetic Secondary Capture with Explicit VR
-  Little Endian. Other IODs, compressed syntaxes, and behavior under load
-  remain open. Direct local STOW-RS passed for synthetic images. Global
-  Access report format, signing, identifiers and interface details remain
-  open.
+- Behavior under load remains open. Global Access report format, signing,
+  identifiers and interface details remain open.

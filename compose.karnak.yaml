@@ -21,8 +21,8 @@ services:
       MAIL_SMTP_PORT: "1025"
       JAVA_OPTS: "-Dconformance-report.idle-timeout-seconds=5 -Dmail.sender=karnak@sphinx.test"
     ports:
-      - "127.0.0.1:28080:8080"
-      - "127.0.0.1:11119:11119"
+      - "127.0.0.1:${SPHINX_KARNAK_HTTP_PORT:-28080}:8080"
+      - "127.0.0.1:${SPHINX_KARNAK_DICOM_PORT:-11119}:11119"
     depends_on:
       karnak-db:
         condition: service_healthy
@@ -68,7 +68,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.34.1
     ports:
-      - "127.0.0.1:28025:8025"
+      - "127.0.0.1:${SPHINX_MAILPIT_HTTP_PORT:-28025}:8025"
 
 volumes:
   karnak-db-data:

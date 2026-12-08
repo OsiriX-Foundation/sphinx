@@ -1,0 +1,11 @@
+# Shared one-shot LDAP configuration. Extend this service from a backend overlay.
+services:
+  storage-init:
+    image: dcm4che/slapd-dcm4chee:2.6.15-35.2
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["exec sh /run/configure-storage.sh"]
+    environment:
+      LDAP_URL: ldap://ldap:389
+      LDAP_ROOTPASS: ${LDAP_ROOTPASS:?Set LDAP_ROOTPASS in .env}
+    volumes:
+      - ./config/dcm4chee/s3-storage.sh:/run/configure-storage.sh:ro

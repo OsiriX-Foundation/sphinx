@@ -294,3 +294,73 @@ separate observations. [SR value types](https://dicom.nema.org/medical/dicom/cur
 The local matrix, source validation output, encoding audit, native HTML,
 and restore logs are in the Git-ignored run directories and
 `data/interop-evidence/`.
+
+## Object storage portability · 8 December 2026
+
+The [SOS overlay](exoscale-sos.md) was tested with placeholder credentials
+in a disposable local OpenLDAP project. The archive was kept off for that
+test. No authorized SOS test bucket or scoped key was available. Remote
+TLS, signing, IAM access, storage, and recovery have no end-to-end evidence.
+
+| Check | Observed result |
+| --- | --- |
+| Local OpenLDAP SOS initialization | Wrote the exact regional HTTPS descriptor with an existing-bucket flag, SigV2, virtual-host addressing, and strict hostname and certificate verification. Repeating initialization succeeded without mutation. Attempting to change the configured bucket failed. |
+| Local Silo with custom bucket `sphinx-local-portability` | Fresh isolated deployment initialized the bucket. Three C-STORE successes, QIDO and direct byte-preserving S3 reads passed. After archive restart the WADO response and separate receiver each recovered all three. WADO added the previously documented issuer tag for this fixture. |
+| Existing Silo and Karnak project | All six CT/MR interoperability cases passed via direct C-STORE, Karnak C-STORE and direct STOW-RS. All 30 SOP instances restored. The checks preserved the 24 encoded and decoded images and six PDF/SR objects. |
+| Existing recovery drill | Fresh-environment archive reconstruction and catalogue-free replay both passed against local Silo. |
+| Deterministic checks | Storage initialization rejects HTTP SOS, disabled TLS verification, zone mismatch, unrelated bucket names, and a change to an already configured bucket. The SOS verifier passes an explicit HTTPS endpoint and region to a GET-only client. Checks passed for 20 unit tests and eight Compose combinations. |
+
+Local session logs are in Git-ignored `data/sos-evidence/`. The next remote
+check is the same interoperability matrix followed by archive restart and,
+if authorized, a catalogue-free replay from the dedicated SOS test bucket.
+
+The follow-up setup checks verified an optional per-run object prefix in
+disposable local LDAP. A repeat initialization preserved the same prefix.
+The SOS gateway can publish separate loopback ports so the existing local
+Silo gateway can keep running. The 21-test unit suite, nine Compose checks,
+and the existing Silo archive, gateway and Mailpit readiness checks passed.
+
+## Live Exoscale SOS · 8 December 2026
+
+The isolated Compose project used dcm4chee 5.35.2, Karnak v2.0.1 and a
+pre-existing private test bucket in `ch-gva-2`. The archive used
+jclouds path-style SigV2 over HTTPS with certificate and hostname checks.
+Independent reads used a named AWS CLI v2 profile with SigV4 and the
+same authorized regional endpoint. The dedicated Exoscale CLI account,
+AWS files and application environment were configured under
+`~/.config/sphinx/` with owner-only permissions. Existing CLI defaults
+remained in place.
+
+| Check | Observed result |
+| --- | --- |
+| Connectivity and permissions | `HeadBucket` and `GetBucketLocation` both reported `ch-gva-2`. A prefix-scoped list succeeded. A conditional PUT and independent GET for one 48-byte synthetic probe matched SHA-256. |
+| Bucket metadata | Versioning and Object Lock were enabled. The API returned no default retention rule. The probe returned a version ID. Bucket settings, retention, IAM and object versions were left unchanged. |
+| Six-case CT/MR matrix | All 30 SOP instances passed direct C-STORE, Karnak C-STORE or direct STOW-RS, QIDO and PostgreSQL location coverage, independent SOS downloads, WADO-RS and independent restoration. |
+| Original content | Transfer syntax and parsed attributes matched on 30/30 objects. All 24 images preserved encoded pixels and decoded sample values. All six PDF/SR objects retained their payloads and references. |
+| Encoded identity | Full Part 10 hashes matched 0/30 on S3. Excluding file meta, dataset bytes matched 27/30. The other three objects were Basic Text SRs whose dataset bytes matched after normalizing sequence and item lengths. The PDF payload bytes matched. |
+| Native HTML | The MR report had 0 errors and 0 warnings. The CT study report flagged the same 15 errors and two warnings on Basic Text SR as the local interoperability run. Archive and restore verification still passed. |
+| Restart and gateway independence | After restarting the archive with Karnak stopped, WADO-RS and the independent receiver each verified all 10 SOPs from the two Karnak-forwarded studies. |
+| Catalogue-free recovery | With the original archive and PostgreSQL stopped, AWS CLI discovered and downloaded all 30 objects under the run prefix. Each GET returned a version ID. Re-ingestion into a fresh filesystem archive rebuilt the catalogue, and all 30 instances passed WADO-RS and independent restoration. The fixture manifests served as comparison evidence. |
+
+The initial ingestion wrote to date-based paths because the legacy
+`dcmProperty: pathFormat` value did not set the archive's native path
+formatter. The independent verifier stopped on those keys. One catalogue
+query in that attempt also timed out. Setting the release's LDAP
+`dcmStoragePathFormat` for the same bucket and restarting the archive
+fixed prefix enforcement. The fresh matrix passed. Earlier synthetic writes
+were left in place. [Pinned LDAP mapping](https://github.com/dcm4che/dcm4chee-arc-light/blob/5.35.2/dcm4chee-arc-conf-ldap/src/main/java/org/dcm4chee/arc/conf/ldap/LdapArchiveConfiguration.java)
+
+The final 30 objects under the test prefix totalled 293,612 bytes,
+plus the separate 48-byte probe. The initial six studies also wrote 30
+objects outside that prefix. Using the published 128 KiB per-object
+minimum, 61 small objects represent about 7.6 MiB of billable storage.
+A month at published Standard Tier 1 rates is about 0.00015 in the
+account's billing currency before egress. Payload egress for the successful
+matrix, restart check and prefix inventory was about 1 MiB. No delete,
+retention or legal-hold operations were exercised. Path-style access was
+tested against SOS. Virtual-host addressing remains a local configuration
+check. [Exoscale billing](https://community.exoscale.com/platform/billing/) ·
+[Minimum billable object size](https://www.exoscale.com/object-storage/)
+
+Reproduction commands are in the [SOS runbook](exoscale-sos.md). Local
+evidence is under Git-ignored `data/sos-evidence/`.
