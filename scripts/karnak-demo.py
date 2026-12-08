@@ -16,9 +16,10 @@ from urllib.request import urlopen
 from pydicom import dcmread
 from pydicom.uid import ExplicitVRLittleEndian, SecondaryCaptureImageStorage
 
-# Use the isolated S3 deployment's loopback ports when reusing the archive client.
-os.environ.setdefault("SPHINX_HTTP_PORT", "29080")
-os.environ.setdefault("SPHINX_DICOM_PORT", "41112")
+# Use the selected S3 deployment's loopback ports when reusing the archive client.
+sos = os.environ.get("SPHINX_S3_BACKEND") == "sos"
+os.environ.setdefault("SPHINX_HTTP_PORT", "39080" if sos else "29080")
+os.environ.setdefault("SPHINX_DICOM_PORT", "51112" if sos else "41112")
 import demo
 from s3_verify import verify_s3
 

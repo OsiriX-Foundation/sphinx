@@ -10,7 +10,8 @@ suffix=$(basename "$evidence" | tr '[:upper:]' '[:lower:]')
 source_project="sphinx-$suffix-source"
 target_project="sphinx-$suffix-restored"
 replay_project="sphinx-$suffix-replay"
-bucket_root=sphinx/sphinx-dicom
+export SPHINX_S3_BUCKET=sphinx-dicom
+bucket_root="sphinx/$SPHINX_S3_BUCKET"
 export SPHINX_HTTP_PORT=18080 SPHINX_DICOM_PORT=21112
 
 echo "Evidence: $evidence"

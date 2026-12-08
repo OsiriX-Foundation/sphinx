@@ -20,8 +20,9 @@ from pydicom.uid import (
 )
 from reportlab.pdfgen.canvas import Canvas
 
-os.environ.setdefault("SPHINX_HTTP_PORT", "29080")
-os.environ.setdefault("SPHINX_DICOM_PORT", "41112")
+sos = os.environ.get("SPHINX_S3_BACKEND") == "sos"
+os.environ.setdefault("SPHINX_HTTP_PORT", "39080" if sos else "29080")
+os.environ.setdefault("SPHINX_DICOM_PORT", "51112" if sos else "41112")
 import demo
 from s3_verify import compare_dataset_bytes, verify_s3
 

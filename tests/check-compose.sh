@@ -11,6 +11,11 @@ export SPHINX_S3_SECRET_KEY=ci1111111111
 export SPHINX_KARNAK_DB_PASSWORD=ci-karnak-db-placeholder
 export SPHINX_KARNAK_DB_KEY=ci-karnak-key-placeholder
 export SPHINX_KARNAK_ADMIN_PASSWORD=ci-karnak-admin-placeholder
+export SPHINX_SOS_ENDPOINT=https://sos-ch-dk-2.exo.io
+export SPHINX_SOS_REGION=ch-dk-2
+export SPHINX_SOS_BUCKET=sphinx-sos-test-ci
+export SPHINX_SOS_ACCESS_KEY=ci-sos-access-placeholder
+export SPHINX_SOS_SECRET_KEY=ci-sos-secret-placeholder
 
 check() {
     local http_port=$1 dicom_port=$2
@@ -23,7 +28,7 @@ check() {
             ] | sort) == (([
                 ["arc", "127.0.0.1", $dicom, 11112, "tcp"],
                 ["arc", "127.0.0.1", $http, 8080, "tcp"]
-            ] + (if $http == "29080" then [
+            ] + (if .services.karnak then [
                 ["karnak", "127.0.0.1", "11119", 11119, "tcp"],
                 ["karnak", "127.0.0.1", "28080", 8080, "tcp"],
                 ["mailpit", "127.0.0.1", "28025", 8025, "tcp"]
@@ -38,3 +43,12 @@ check 18080 21112 -f compose.yaml -f compose.recovery.yaml
 check 18080 21112 -f compose.yaml -f compose.recovery.yaml -f compose.s3.yaml
 check 19080 31112 -f compose.yaml -f compose.s3.yaml -f compose.deploy.yaml
 check 29080 41112 -f compose.yaml -f compose.s3.yaml -f compose.deploy.yaml -f compose.karnak.yaml
+check 39080 51112 -f compose.yaml -f compose.sos.yaml
+check 39080 51112 -f compose.yaml -f compose.karnak.yaml -f compose.sos.yaml
+
+docker compose --env-file /dev/null -f compose.yaml -f compose.sos.yaml config --format json |
+    jq -e '
+        .services.s3 == null and .services["bucket-init"] == null and
+        .services.arc.depends_on["storage-init"].condition == "service_completed_successfully" and
+        .services["storage-init"].environment.SPHINX_S3_TLS_VERIFY == "true"
+    ' >/dev/null

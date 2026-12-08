@@ -294,3 +294,22 @@ separate observations. [SR value types](https://dicom.nema.org/medical/dicom/cur
 The local matrix, source validation output, encoding audit, native HTML,
 and restore logs are in the Git-ignored run directories and
 `data/interop-evidence/`.
+
+## Object storage portability · 8 December 2026
+
+The [SOS overlay](exoscale-sos.md) was tested with placeholder credentials
+in a disposable local OpenLDAP project. The archive was kept off for that
+test. No authorized SOS test bucket or scoped key was available. Remote
+TLS, signing, IAM access, storage, and recovery have no end-to-end evidence.
+
+| Check | Observed result |
+| --- | --- |
+| Local OpenLDAP SOS initialization | Wrote the exact regional HTTPS descriptor with an existing-bucket flag, SigV2, virtual-host addressing, and strict hostname and certificate verification. Repeating initialization succeeded without mutation. Attempting to change the configured bucket failed. |
+| Local Silo with custom bucket `sphinx-local-portability` | Fresh isolated deployment initialized the bucket. Three C-STORE successes, QIDO and direct byte-preserving S3 reads passed. After archive restart the WADO response and separate receiver each recovered all three. WADO added the previously documented issuer tag for this fixture. |
+| Existing Silo and Karnak project | All six CT/MR interoperability cases passed via direct C-STORE, Karnak C-STORE and direct STOW-RS. All 30 SOP instances restored. The checks preserved the 24 encoded and decoded images and six PDF/SR objects. |
+| Existing recovery drill | Fresh-environment archive reconstruction and catalogue-free replay both passed against local Silo. |
+| Deterministic checks | Storage initialization rejects HTTP SOS, disabled TLS verification, zone mismatch, unrelated bucket names, and a change to an already configured bucket. The SOS verifier passes an explicit HTTPS endpoint and region to a GET-only client. Checks passed for 20 unit tests and eight Compose combinations. |
+
+Local session logs are in Git-ignored `data/sos-evidence/`. The next remote
+check is the same interoperability matrix followed by archive restart and,
+if authorized, a catalogue-free replay from the dedicated SOS test bucket.

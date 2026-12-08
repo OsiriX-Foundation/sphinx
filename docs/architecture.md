@@ -22,6 +22,13 @@ The startup sequence creates the private bucket, binds the archive's storage
 descriptor to that bucket, and waits for dcm4chee to answer QIDO. Senders
 and clients use the archive endpoints directly. [Deployment runbook](deployment.md)
 
+The [SOS overlay](exoscale-sos.md) reuses the archive, catalogue, LDAP
+initializer and optional gateway in a separate local Compose project. The
+initializer points the fresh archive at an existing private SOS test bucket
+using verified HTTPS. The PostgreSQL catalogue still binds object keys to
+the LDAP storage ID. An independent host-side client can read those keys
+directly from SOS. Remote preservation and recovery remain pending.
+
 ## Optional Karnak gateway
 
 ```mermaid

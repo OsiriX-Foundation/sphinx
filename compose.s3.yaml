@@ -9,6 +9,7 @@ services:
 
   ldap:
     environment:
+      SPHINX_S3_BUCKET: ${SPHINX_S3_BUCKET:-sphinx-dicom}
       SPHINX_S3_ACCESS_KEY: ${SPHINX_S3_ACCESS_KEY:?Set SPHINX_S3_ACCESS_KEY in .env}
       SPHINX_S3_SECRET_KEY: ${SPHINX_S3_SECRET_KEY:?Set SPHINX_S3_SECRET_KEY in .env}
 
@@ -16,6 +17,7 @@ services:
     image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z
     command: ["server", "/data"]
     environment:
+      SPHINX_S3_BUCKET: ${SPHINX_S3_BUCKET:-sphinx-dicom}
       MINIO_ROOT_USER: ${SPHINX_S3_ACCESS_KEY:?Set SPHINX_S3_ACCESS_KEY in .env}
       MINIO_ROOT_PASSWORD: ${SPHINX_S3_SECRET_KEY:?Set SPHINX_S3_SECRET_KEY in .env}
     volumes:
