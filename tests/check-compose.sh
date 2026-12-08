@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash -n scripts/sphinx-demo.sh
 
 # Render with explicit non-secret values. Ignore any local .env file.
 export POSTGRES_PASSWORD=ci-postgres-placeholder

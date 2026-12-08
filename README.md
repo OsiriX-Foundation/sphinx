@@ -9,6 +9,14 @@ DICOM system. This local environment accepts synthetic images only.
 For a running S3-backed archive with independently usable DICOM and DICOMweb
 endpoints, see the [service deployment runbook](docs/deployment.md).
 
+## Run the complete meeting demo
+
+Use the [demo runbook](docs/demo-runbook.md) for the Exoscale SOS live demo
+or the offline Silo fallback. One command starts and checks the chosen stack.
+The terminal guides synthetic ingestion, native validation, independent S3
+verification and restoration. French presentation notes are available.
+[Script de présentation](docs/demo-script-fr.md)
+
 ## Prerequisites and setup
 
 - A local Docker Engine 28 or newer with Docker Compose v2 or newer.

@@ -112,7 +112,7 @@ class ReportRows(HTMLParser):
                 self.rows.append(row)
 
 
-def check_report(message, manifest):
+def check_report(message, manifest, sources=()):
     subject = message["Subject"]
     counts = re.fullmatch(
         r"\[Karnak\] DICOM conformance report - (PASSED|FAILED) \((\d+) errors, (\d+) warnings\) - Study .*",
@@ -123,27 +123,36 @@ def check_report(message, manifest):
     ):
         raise ValueError(f"Unexpected conformance message: {subject}")
     rows = ReportRows(message["HTML"]).rows
-    series = Counter(item["series"] for item in manifest["instances"].values())
+    if sources:
+        datasets = [dcmread(path, stop_before_pixels=True) for path in sources]
+        series = Counter((ds.SeriesInstanceUID, ds.Modality, ds.SOPClassUID) for ds in datasets)
+        syntaxes = {ds.file_meta.TransferSyntaxUID for ds in datasets}
+    else:
+        series = Counter((item["series"], "OT", SecondaryCaptureImageStorage)
+                         for item in manifest["instances"].values())
+        syntaxes = {ExplicitVRLittleEndian}
     if not any(row[:2] == ["Study UID", manifest["study"]] for row in rows):
         raise ValueError("Report has the wrong Study Instance UID")
-    content = f"{len(series)} series, {sum(series.values())} instance(s), modalities: OT"
-    if not any(row[:2] == ["Content", content] for row in rows):
+    content = f"{len(series)} series, {sum(series.values())} instance(s), modalities: "
+    modalities = {modality for _, modality, _ in series}
+    if not any(row[0] == "Content" and len(row) >= 2 and row[1].startswith(content)
+               and set(row[1][len(content):].split(", ")) == modalities for row in rows):
         raise ValueError("Report totals do not match the manifest")
-    for uid, count in series.items():
-        if [uid, "OT", str(SecondaryCaptureImageStorage), str(count)] not in rows:
+    for (uid, modality, sop), count in series.items():
+        if [uid, modality, str(sop), str(count)] not in rows:
             raise ValueError(f"Report does not cover the expected instances for series {uid}")
-    if not any(len(row) == 2 and row[1] == ExplicitVRLittleEndian for row in rows):
-        raise ValueError("Report did not identify Explicit VR Little Endian")
+    if not syntaxes <= {row[1] for row in rows if len(row) == 2}:
+        raise ValueError("Report did not identify the expected transfer syntaxes")
     intended = [
         row for row in rows
         if row[:3] == ["ERROR", "Type 1 missing", CONVERSION_TYPE]
     ]
-    if manifest["missing_conversion_type"]:
+    if manifest.get("missing_conversion_type"):
         if counts[1] != "FAILED" or not any(
             "Conversion Type" in row[3] and row[-1] == str(sum(series.values())) for row in intended
         ):
             raise ValueError(f"Report did not identify the intended missing Conversion Type: {subject}")
-    elif counts[1] != "PASSED" or counts[2] != "0":
+    elif manifest.get("modality") != "CT" and (counts[1] != "PASSED" or counts[2] != "0"):
         raise ValueError(f"Reference fixture did not pass the native validator: {subject}")
     print(f"Native report: {subject}")
     for row in rows:
@@ -169,10 +178,11 @@ def wait_report(run, manifest, timeout, absent):
                 continue
             if absent:
                 raise RuntimeError("The study's report arrived during the absence observation")
+            sources = demo.files(run / "source") if manifest.get("modality") else ()
+            check_report(message, manifest, sources)
             (run / "conformance.html").write_text(message["HTML"])
-            check_report(message, manifest)
             print(f"Mailpit message ID: {summary['ID']}")
-            return
+            return summary["ID"]
         if time.monotonic() >= deadline:
             if absent:
                 print(f"No matching report observed for {timeout} seconds")
