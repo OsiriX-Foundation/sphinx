@@ -51,6 +51,25 @@ Direct archive C-STORE and DICOMweb remain available. Retrieval and restore
 use the archive, and the fresh-environment drill can recover the catalogue
 and objects or replay the objects with Karnak absent. [Karnak runbook](karnak.md)
 
+## Optional OHIF viewer
+
+```mermaid
+flowchart LR
+    Browser[Local browser] --> OHIF[OHIF and nginx]
+    OHIF -->|Read-only QIDO-RS and WADO-RS| Arc[dcm4chee archive]
+    Arc --> DB[(Catalogue)]
+    Arc --> Storage[(Filesystem, Silo or SOS)]
+    Arc -->|WADO-RS| Client[Restore client]
+    Client -->|C-STORE| Receiver[Independent receiver]
+```
+
+Only nginx and dcm4chee share the viewer network. nginx publishes a loopback
+endpoint and forwards the archive's canonical DICOMweb paths, preserving
+same-origin BulkDataURIs. OHIF uses the same interface for the original
+and recovered archive. Object downloads, catalogue reconstruction and dataset
+integrity verification run independently of the viewer.
+[OHIF runbook](ohif.md)
+
 ## Filesystem baseline and recovery clients
 
 ```text

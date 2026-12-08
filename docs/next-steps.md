@@ -1,9 +1,12 @@
 # Next implementation tasks
 
-| Task | Estimated human engineering hours | External dependency |
-| --- | ---: | --- |
-| Expand integrity testing to representative compressed syntaxes and additional IODs | 3–5 | None if using synthetic fixtures and public codecs |
-| Repeat the tested path against a dedicated Exoscale SOS test bucket | 3–5 | Explicit authorization, a test bucket, scoped credentials and agreed cost limit |
+| Task | External dependency |
+| --- | --- |
+| Confirm route reload and delivery/retry semantics with Karnak upstream | Nicolas Roduit |
+| Agree the RIS interface, signature representation, authentication and retry contract | Global Access |
+| Repeat preservation and recovery checks on the agreed synthetic RIS payloads | Payload examples and a test interface |
 
-The [local recovery drill](recovery-drill.md) covers coordinated restore and
-catalogue-free replay of a two-series uncompressed study.
+The existing [verification record](test-results.md) covers representative
+compressed CT/MR, report objects, dedicated SOS archival and catalogue-free
+replay. HTJ2K benchmarking and transcoding are deferred and outside the
+remaining Phase 1 implementation work.

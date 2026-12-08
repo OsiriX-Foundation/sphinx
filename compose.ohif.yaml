@@ -1,0 +1,33 @@
+services:
+  arc:
+    networks:
+      - default
+      - viewer
+
+  ohif:
+    image: ohif/app:v3.13.18@sha256:1e9474b8183ad66e5cc1f6bda2ba10796bae4f86b64a70d224693029b5d9a875
+    # The upstream entrypoint rewrites nginx and app-config.js at startup.
+    entrypoint: ["nginx"]
+    command: ["-g", "daemon off;"]
+    depends_on:
+      arc:
+        condition: service_healthy
+    networks:
+      - viewer
+    ports:
+      - "127.0.0.1:${SPHINX_OHIF_PORT:-3000}:8080"
+    volumes:
+      - ./config/ohif/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./config/ohif/app-config.js:/usr/share/nginx/html/app-config.js:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -qO /dev/null http://127.0.0.1:8080/app-config.js &&
+          wget -qO /dev/null 'http://127.0.0.1:8080/dcm4chee-arc/aets/DCM4CHEE/rs/studies?limit=1'
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+networks:
+  viewer:

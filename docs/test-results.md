@@ -364,3 +364,49 @@ check. [Exoscale billing](https://community.exoscale.com/platform/billing/) ·
 
 Reproduction commands are in the [SOS runbook](exoscale-sos.md). Local
 evidence is under Git-ignored `data/sos-evidence/`.
+
+## OHIF viewer and recovery · 8 December 2026
+
+OHIF v3.13.18 and dcm4chee 5.35.2 ran on Docker Engine 29.10.0 (Linux ARM64)
+and Compose v5.8.0 on Apple Silicon. Google Chrome 158.0.8127.88 was exercised
+with Playwright Core on the host. Browser automation was local to the test
+environment. The committed HTTP smoke test uses Python's standard library.
+
+| Archive | Browser result | Archive or recovery verification |
+| --- | --- | --- |
+| Local Silo, port 3000 | Worklist, two CT and two MR image series, both slices per compressed series | HTTP smoke passed for CT (4 series, 6 instances) and MR (2 series, 4 instances) |
+| Dedicated Exoscale SOS, port 3301 | Same CT/MR rendering, patient and study description filters, thumbnails, window/level, zoom and pan | AWS CLI independently downloaded 10 matching objects. Transfer syntax and original attributes matched for all objects. Encoded pixels and decoded pixel arrays matched in all 8 image instances |
+| Fresh local replay, port 3302 | Recovered CT opened from the worklist, and both CT and MR rendered without Karnak | Replayed the 10 downloaded SOS objects into an empty catalogue. WADO and the independent receiver returned all 10 with matching attributes, transfer syntax and encoded pixels. The receiver's 8 decoded pixel arrays matched the sources |
+| Silo with OHIF stopped | Viewer HTTP endpoint unavailable | A fresh direct C-STORE run ingested, retrieved and restored all 3 instances |
+| Local recovery baseline without the overlay | No viewer in the project | `bash scripts/recovery-drill.sh` passed coordinated restore and catalogue-free replay, 3/3 instances on each path |
+
+The browser observed same-origin QIDO and WADO requests and native frame
+parts marked `image/jp2` with transfer syntax `1.2.840.10008.1.2.4.90`
+and `image/jls` with `1.2.840.10008.1.2.4.80`. Both bundled WebAssembly
+decoders loaded successfully. The recorded slices had distinct rendered
+pixel patterns. The six image cases had no blocking JavaScript, failed
+critical network requests, CORS or missing decoder errors. An earlier
+raw-frame request had dcm4chee decompress the image for retrieval. The
+final media preferences loaded the compressed frames in Chrome, and
+the separate preservation check verified the archived DICOM objects.
+Regenerated Part 10 metadata and equivalent Basic Text SR sequence encoding
+accounted for previously recorded byte differences.
+
+The SOS Encapsulated PDF displayed its one-page synthetic report. The Basic
+Text SR appeared in the study, but opening it failed in the OHIF SR
+component when it accessed an undefined `ConceptNameCodeSequence` on
+the IMAGE content item. The archive and independent receiver preserved
+the SR. Multiplanar reconstruction and additional browsers were untested.
+
+The HTTP smoke script checked the runtime config, COOP/COEP, QIDO study,
+series and instance UID sets, WADO metadata and multipart retrieval. It
+followed an absolute, same-origin pixel BulkDataURI successfully and checked
+blocked write methods, admin paths and upstream 404 handling. Run it as
+`python3 scripts/ohif-smoke.py <viewer-origin> <synthetic-run-directory>`.
+The [runbook](ohif.md) has the startup and replay commands.
+
+Local evidence under `data/ohif-evidence/` includes `study-list.png`,
+`silo-ct.png`, `silo-mr.png`, `sos-ct.png`, `sos-mr.png`,
+`recovered-ct.png`, `recovered-mr.png`, `sos-pdf.png`,
+`browser-final-matrix.log`, `sos-and-replay-verification.log` and
+`fresh-sos-replay.log`. Screenshots and runtime files are Git-ignored.
