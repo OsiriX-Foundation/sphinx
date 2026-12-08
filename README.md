@@ -118,6 +118,13 @@ of the S3-backed archive. One destination forwards to dcm4chee. The other
 sends the native HTML conformance report to local Mailpit. The original
 direct ingest and recovery commands remain available.
 
+## Optional OHIF archive viewer
+
+The [OHIF runbook](docs/ohif.md) adds a loopback-only browser study list and
+image viewer to the filesystem, Silo or Exoscale SOS archive. OHIF uses
+dcm4chee's read-only DICOMweb interface. Backup and recovery work with the
+viewer stopped.
+
 ## Stop
 
 ```sh

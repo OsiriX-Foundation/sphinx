@@ -24,8 +24,18 @@ check() {
         jq -e --arg http "$http_port" --arg dicom "$dicom_port" \
             --arg gateway_http "${SPHINX_KARNAK_HTTP_PORT:-28080}" \
             --arg gateway_dicom "${SPHINX_KARNAK_DICOM_PORT:-11119}" \
-            --arg mailpit "${SPHINX_MAILPIT_HTTP_PORT:-28025}" '
+            --arg mailpit "${SPHINX_MAILPIT_HTTP_PORT:-28025}" \
+            --arg viewer "${SPHINX_OHIF_PORT:-3000}" '
             all(.services[]; .network_mode != "host") and
+            (if .services.ohif then
+                .services.ohif.environment == null and
+                .services.ohif.env_file == null and
+                .services.ohif.depends_on.arc.condition == "service_healthy" and
+                all(.services.ohif.volumes[]; .type == "bind" and .read_only) and
+                (.services.ohif.networks | keys) == ["viewer"] and
+                ([.services | to_entries[] | select((.value.networks // {}) | has("viewer"))
+                    | .key] | sort) == ["arc", "ohif"]
+            else true end) and
             ([.services | to_entries[] | .key as $service | .value.ports[]? |
                 [$service, .host_ip, (.published | tostring), .target, .protocol]
             ] | sort) == (([
@@ -35,6 +45,8 @@ check() {
                 ["karnak", "127.0.0.1", $gateway_dicom, 11119, "tcp"],
                 ["karnak", "127.0.0.1", $gateway_http, 8080, "tcp"],
                 ["mailpit", "127.0.0.1", $mailpit, 8025, "tcp"]
+            ] else [] end) + (if .services.ohif then [
+                ["ohif", "127.0.0.1", $viewer, 8080, "tcp"]
             ] else [] end)) | sort)
         ' >/dev/null
     printf 'Validated loopback ports for %s\n' "$*"
@@ -50,6 +62,11 @@ check 39080 51112 -f compose.yaml -f compose.sos.yaml
 check 39080 51112 -f compose.yaml -f compose.karnak.yaml -f compose.sos.yaml
 SPHINX_KARNAK_HTTP_PORT=38080 SPHINX_KARNAK_DICOM_PORT=21119 SPHINX_MAILPIT_HTTP_PORT=38025 \
     check 39080 51112 -f compose.yaml -f compose.karnak.yaml -f compose.sos.yaml
+check 29080 41112 -f compose.yaml -f compose.s3.yaml -f compose.deploy.yaml -f compose.karnak.yaml -f compose.ohif.yaml
+SPHINX_OHIF_PORT=3301 \
+    check 39080 51112 -f compose.yaml -f compose.karnak.yaml -f compose.sos.yaml -f compose.ohif.yaml
+SPHINX_OHIF_PORT=3302 \
+    check 18080 21112 -f compose.yaml -f compose.recovery.yaml -f compose.ohif.yaml
 
 docker compose --env-file /dev/null -f compose.yaml -f compose.sos.yaml config --format json |
     jq -e '
