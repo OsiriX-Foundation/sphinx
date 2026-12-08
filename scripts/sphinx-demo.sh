@@ -72,8 +72,12 @@ if [[ "$mode" == exoscale ]]; then
     # Use the same trusted private shell environment as the SOS runbook.
     source "$sos_env"
     set +a
-    if [[ "${SPHINX_SOS_BUCKET:-}" != osirix-sphinx || -z "${SPHINX_SOS_PREFIX:-}" ]]; then
-        printf 'This meeting workflow requires the designated osirix-sphinx bucket and a test prefix.\n' >&2
+    if [[ "${SPHINX_SOS_BUCKET:-}" != osirix-sphinx ]]; then
+        printf 'Set SPHINX_SOS_BUCKET=osirix-sphinx for the meeting demo.\n' >&2
+        exit 1
+    fi
+    if [[ "${SPHINX_SOS_CONFIRMED_BUCKET:-}" != "$SPHINX_SOS_BUCKET" || -z "${SPHINX_SOS_PREFIX:-}" ]]; then
+        printf 'Set SPHINX_SOS_CONFIRMED_BUCKET=osirix-sphinx and SPHINX_SOS_PREFIX to the authorized test prefix.\n' >&2
         exit 1
     fi
     # Keep the meeting port mapping independent of ambient shell settings.

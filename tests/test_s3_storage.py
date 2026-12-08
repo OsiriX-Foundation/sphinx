@@ -86,11 +86,18 @@ class StorageDescriptorTests(unittest.TestCase):
                 self.assertFalse(self.ldif.exists())
 
     def test_existing_bucket_requires_exact_confirmation_and_prefix(self):
-        result = self.initialize(SPHINX_S3_BUCKET="authorized-bucket",
-                                 SPHINX_S3_CONFIRMED_BUCKET="authorized-bucket",
+        for confirmation, prefix in (("", "phase1/demo"), ("osirix-sphinx", "")):
+            with self.subTest(confirmation=confirmation, prefix=prefix):
+                result = self.initialize(SPHINX_S3_BUCKET="osirix-sphinx",
+                                         SPHINX_S3_CONFIRMED_BUCKET=confirmation,
+                                         SPHINX_S3_PREFIX=prefix)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(self.ldif.exists())
+        result = self.initialize(SPHINX_S3_BUCKET="osirix-sphinx",
+                                 SPHINX_S3_CONFIRMED_BUCKET="osirix-sphinx",
                                  SPHINX_S3_PREFIX="phase1/demo")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("container=authorized-bucket", self.ldif.read_text())
+        self.assertIn("container=osirix-sphinx", self.ldif.read_text())
 
     def test_upgrades_only_the_native_path_attribute_on_matching_legacy_descriptor(self):
         prefix = {"SPHINX_S3_PREFIX": "phase1/demo"}

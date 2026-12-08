@@ -20,8 +20,10 @@ local project.
    used Python 3.13. Install AWS CLI v2 for SOS and use Chrome for the verified viewer path.
 3. While online, run `bash scripts/sphinx-demo.sh local pull` if the Docker
    images are missing. `up` uses the cached images. Prepare SOS while its
-   restricted credentials and the authorized `osirix-sphinx` test prefix are
-   available. Start one full profile at a time on the rehearsal Mac.
+   restricted credentials are available. In the private SOS file, set both
+   `SPHINX_SOS_BUCKET` and `SPHINX_SOS_CONFIRMED_BUCKET` to `osirix-sphinx`.
+   Set `SPHINX_SOS_PREFIX` to the separate, authorized object key prefix
+   for that bucket. Start one full profile at a time on the rehearsal Mac.
 
 ```sh
 . data/demo-session.sh  # Rehearsal Mac only.
