@@ -152,17 +152,22 @@ def fixture(modality, route):
     return run, manifest
 
 
-def stow(paths, manifest):
+def stow_multipart(objects):
     boundary = uuid4().hex
     parts = [
-        f"--{boundary}\r\nContent-Type: application/dicom\r\n\r\n".encode() + path.read_bytes() + b"\r\n"
-        for path in paths
+        f"--{boundary}\r\nContent-Type: application/dicom\r\n\r\n".encode() + data + b"\r\n"
+        for data in objects
     ]
     data = b"".join(parts) + f"--{boundary}--\r\n".encode()
-    request = Request(demo.DICOMWEB + "/studies", data, {
+    return data, {
         "Content-Type": f'multipart/related; type="application/dicom"; boundary={boundary}',
         "Accept": "application/dicom+json",
-    })
+    }
+
+
+def stow(paths, manifest):
+    data, headers = stow_multipart(path.read_bytes() for path in paths)
+    request = Request(demo.DICOMWEB + "/studies", data, headers)
     with urlopen(request, timeout=30) as response:
         result = json.load(response)
         successful = result.get("00081199", {}).get("Value", [])
