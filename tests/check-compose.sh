@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash -n scripts/sphinx-demo.sh
+bash -n scripts/setup-dicomweb.sh
 
 # Render with explicit non-secret values. Ignore any local .env file.
 export POSTGRES_PASSWORD=ci-postgres-placeholder
@@ -26,7 +27,8 @@ check() {
             --arg gateway_http "${SPHINX_KARNAK_HTTP_PORT:-28080}" \
             --arg gateway_dicom "${SPHINX_KARNAK_DICOM_PORT:-11119}" \
             --arg mailpit "${SPHINX_MAILPIT_HTTP_PORT:-28025}" \
-            --arg viewer "${SPHINX_OHIF_PORT:-3000}" '
+            --arg viewer "${SPHINX_OHIF_PORT:-3000}" \
+            --arg stow "${SPHINX_DICOMWEB_PORT:-8443}" '
             all(.services[]; .network_mode != "host") and
             (if .services.ohif then
                 .services.ohif.environment == null and
@@ -36,6 +38,19 @@ check() {
                 (.services.ohif.networks | keys) == ["viewer"] and
                 ([.services | to_entries[] | select((.value.networks // {}) | has("viewer"))
                     | .key] | sort) == ["arc", "ohif"]
+            else true end) and
+            (if .services.dicomweb then
+                .networks.dicomweb.internal and
+                .networks["dicomweb-edge"].driver_opts["com.docker.network.bridge.enable_ip_masquerade"] == "false" and
+                .services.dicomweb.depends_on.arc.condition == "service_healthy" and
+                .services.dicomweb.env_file == null and
+                all(.services.dicomweb.environment | keys[]; test("^(NGINX_ENVSUBST_FILTER|SPHINX_DICOMWEB_.*)$")) and
+                all(.services.dicomweb.volumes[]; .type == "bind" and .read_only) and
+                ([.services | to_entries[] | select((.value.networks // {}) | has("dicomweb"))
+                    | .key] | sort) == ["arc", "dicomweb"] and
+                ([.services | to_entries[] | select((.value.networks // {}) | has("dicomweb-edge"))
+                    | .key]) == ["dicomweb"] and
+                (.services.dicomweb.networks | keys) == ["dicomweb", "dicomweb-edge"]
             else true end) and
             ([.services | to_entries[] | .key as $service | .value.ports[]? |
                 [$service, .host_ip, (.published | tostring), .target, .protocol]
@@ -48,6 +63,8 @@ check() {
                 ["mailpit", "127.0.0.1", $mailpit, 8025, "tcp"]
             ] else [] end) + (if .services.ohif then [
                 ["ohif", "127.0.0.1", $viewer, 8080, "tcp"]
+            ] else [] end) + (if .services.dicomweb then [
+                ["dicomweb", "127.0.0.1", $stow, 8443, "tcp"]
             ] else [] end)) | sort)
         ' >/dev/null
     printf 'Validated loopback ports for %s\n' "$*"
@@ -64,6 +81,9 @@ check 39080 51112 -f compose.yaml -f compose.karnak.yaml -f compose.sos.yaml
 SPHINX_KARNAK_HTTP_PORT=38080 SPHINX_KARNAK_DICOM_PORT=21119 SPHINX_MAILPIT_HTTP_PORT=38025 \
     check 39080 51112 -f compose.yaml -f compose.karnak.yaml -f compose.sos.yaml
 check 29080 41112 -f compose.yaml -f compose.s3.yaml -f compose.deploy.yaml -f compose.karnak.yaml -f compose.ohif.yaml
+check 29080 41112 -f compose.yaml -f compose.s3.yaml -f compose.deploy.yaml -f compose.karnak.yaml -f compose.ohif.yaml -f compose.dicomweb.yaml
+SPHINX_DICOMWEB_PORT=9443 \
+    check 39080 51112 -f compose.yaml -f compose.sos.yaml -f compose.dicomweb.yaml
 SPHINX_OHIF_PORT=3301 \
     check 39080 51112 -f compose.yaml -f compose.karnak.yaml -f compose.sos.yaml -f compose.ohif.yaml
 SPHINX_OHIF_PORT=3302 \

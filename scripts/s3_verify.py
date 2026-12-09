@@ -34,12 +34,14 @@ def dataset_bytes(path):
 def compare_dataset_bytes(source_paths, recovered_paths, label):
     originals = {dcmread(path).SOPInstanceUID: path for path in source_paths}
     encoded_differences = []
+    compared = 0
     for path in recovered_paths:
         recovered = dcmread(path)
+        compared += 1
         if dataset_bytes(originals[recovered.SOPInstanceUID]) != dataset_bytes(path):
             encoded_differences.append(recovered.SOPClassUID.name)
     print(f"{label}: byte-identical encoded datasets, excluding Part 10 headers: "
-          f"{len(originals) - len(encoded_differences)}/{len(originals)}")
+          f"{compared - len(encoded_differences)}/{compared}")
     if encoded_differences:
         print(f"  Different dataset encoding: {', '.join(sorted(encoded_differences))}")
 

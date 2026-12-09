@@ -41,3 +41,20 @@ delivery separately. Archive and recovery retain their existing PostgreSQL,
 LDAP and storage dependencies. Once objects are archived, the recovery
 procedure runs with Karnak stopped. The proposed RIS STOW-RS path may use
 the archive directly. [Karnak runbook](karnak.md)
+
+# ADR-003 · Validation of DICOMweb ingestion
+
+**Status** · The direct archival route is implemented for Phase 1. The
+validation decision remains open pending consultant confirmation after
+discussion with Nicolas Roduit and Osman Ratib.
+
+| Option | Benefits | Limitations and open questions |
+| --- | --- | --- |
+| A · Direct STOW-RS without Karnak | Minimal dependency chain. Archive acknowledgement, persistence and recovery can be checked independently of validation. | No automatic conformance result for DICOMweb. Decide whether and when to audit samples or every object. |
+| B · Archive first, then asynchronous C-STORE export to a validation-only Karnak destination | Keeps archival independent and can reuse the native validator. | Verify post-store triggering, original transfer syntax and content, retry and report semantics. Use a dedicated AE with no archive-forwarding destination so validation cannot loop. Correlate on SOP UID and version and deduplicate export or validation retries. Preserve original archived objects and prove that export is read-only. |
+| C · Native Karnak inbound DICOMweb | Could use a single gateway for multiple ingestion protocols if supported. | Ask maintainers to confirm supported version, STOW multipart handling, partial acknowledgements, original object preservation and behaviour if validation fails. |
+| D · Source C-STORE to Karnak, forwarding to SPHINX DICOMweb | Could reuse DIMSE sources and centralize the upstream store route. | Requires a confirmed STOW forwarding capability and a mapping from per-SOP STOW results to DIMSE status. Adds an availability dependency and does not address an RIS that sends DICOMweb directly. |
+
+Keep validation advisory unless the agreed design explicitly requires it
+to block archival. Keep reports linked to the study and SOP inventory and
+agree how amended objects and retries affect report frequency.

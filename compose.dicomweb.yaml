@@ -1,0 +1,55 @@
+# Optional ingress for the synthetic demonstrator. Apply after the archive layers.
+services:
+  arc:
+    networks: [default, dicomweb]
+
+  dicomweb:
+    image: nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+    depends_on:
+      arc:
+        condition: service_healthy
+    networks: [dicomweb, dicomweb-edge]
+    ports:
+      - "127.0.0.1:${SPHINX_DICOMWEB_PORT:-8443}:8443"
+    environment:
+      NGINX_ENVSUBST_FILTER: '^SPHINX_DICOMWEB_'
+      SPHINX_DICOMWEB_PORT: ${SPHINX_DICOMWEB_PORT:-8443}
+      SPHINX_DICOMWEB_MAX_BODY: ${SPHINX_DICOMWEB_MAX_BODY:-256m}
+      SPHINX_DICOMWEB_BODY_TIMEOUT: ${SPHINX_DICOMWEB_BODY_TIMEOUT:-60s}
+      SPHINX_DICOMWEB_CONNECT_TIMEOUT: ${SPHINX_DICOMWEB_CONNECT_TIMEOUT:-5s}
+      SPHINX_DICOMWEB_SEND_TIMEOUT: ${SPHINX_DICOMWEB_SEND_TIMEOUT:-60s}
+      SPHINX_DICOMWEB_READ_TIMEOUT: ${SPHINX_DICOMWEB_READ_TIMEOUT:-120s}
+    volumes:
+      - ./config/dicomweb/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - type: bind
+        source: ${SPHINX_DICOMWEB_SECRETS:-./data/dicomweb}/tls.pem
+        target: /run/sphinx/tls.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SPHINX_DICOMWEB_SECRETS:-./data/dicomweb}/tls.key
+        target: /run/sphinx/tls.key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SPHINX_DICOMWEB_SECRETS:-./data/dicomweb}/htpasswd
+        target: /run/sphinx/htpasswd
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:8081/readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+networks:
+  dicomweb:
+    internal: true
+  # Docker does not publish ports on internal networks. The edge has only the
+  # gateway and disables outbound masquerading. The archive stays off it.
+  dicomweb-edge:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"

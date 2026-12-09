@@ -70,6 +70,32 @@ and recovered archive. Object downloads, catalogue reconstruction and dataset
 integrity verification run independently of the viewer.
 [OHIF runbook](ohif.md)
 
+## Optional DICOMweb ingress
+
+```mermaid
+flowchart LR
+    Demo[Synthetic RIS client] -->|HTTPS and authenticated STOW-RS| Gateway[SPHINX Nginx ingress]
+    Partner[Global Access RIS · proposed] -.->|Partner connection to agree| Gateway
+    Gateway -->|Native STOW-RS| Arc[dcm4chee Archive 5]
+    Arc --- DB[(PostgreSQL catalogue)]
+    Arc --- LDAP[(OpenLDAP configuration)]
+    Arc --> Store[(Silo or Exoscale SOS)]
+    OHIF[Local OHIF] -->|Read-only QIDO and WADO| Arc
+    Arc -->|WADO then independent C-STORE| Receiver[Restore receiver]
+    Source[C-STORE sender] --> Karnak[Existing optional Karnak route]
+    Karnak -->|Archive destination| Arc
+    Karnak --> Native[Native validator and Mailpit]
+    Arc -.->|Proposed asynchronous C-STORE export| Validation[Validation-only Karnak destination]
+```
+
+Solid links show the implemented paths verified with synthetic data. Dashed
+links show proposed partner connectivity and the unresolved validation
+design. The ingress and OHIF use separate Nginx services and separate
+archive-facing Docker networks. Only ingress is attached to its loopback
+HTTPS edge. The write identity can reach only the fixed STOW route. The
+archive, catalogue and recovery pipeline operate independently of Karnak.
+[Integration contract](global-access-integration.md) · [Validation decision](decisions.md#adr-003--validation-of-dicomweb-ingestion)
+
 ## Filesystem baseline and recovery clients
 
 ```text

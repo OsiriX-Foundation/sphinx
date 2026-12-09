@@ -458,3 +458,45 @@ Local evidence under `data/demo-evidence/` includes the live rehearsal and
 replay logs, overview and study list, CT and MR slices, native pass/fail
 reports, and screenshots of the recorded SOS and independent receiver output.
 The primary SOS project and the recovered archive were left running.
+
+## SPHINX DICOMweb ingress · 9 December 2026
+
+The acceptance client generated a fresh examination with three CT images and
+an Encapsulated PDF, one study and two series. Python verified the certificate
+and loopback IP before authenticating. dcm4chee ran release 5.35.2, with
+NGINX 1.30.8 on Docker 29.10.0 and Compose 5.8.0 in the local ARM64 Lima
+environment. The test stack used its own projects, volumes and unused
+Docker subnets because the VM's automatic address pools were exhausted.
+
+| Scenario | Observed result |
+| --- | --- |
+| Silo with Karnak running | HTTP 200, 4 successful, 0 failed, warned, unknown or unexpected. QIDO matched the study, two series and all four instances. Four independently read Silo objects, WADO objects and independent C-STORE receiver objects matched the original IDs, attributes, transfer syntax and payload. Three decoded pixel arrays matched in each set. |
+| Silo with Karnak stopped | A fresh examination passed with the same counts and integrity results. |
+| Authorized Exoscale SOS | Fresh four-instance examination returned HTTP 200 with four successes and zero failed, warned, unknown or unexpected. QIDO matched the hierarchy. AWS CLI independently downloaded all four catalogued objects from the authorized `osirix-sphinx` prefix. S3, WADO and the independent receiver matched the original attributes, transfer syntax and PDF. Three decoded pixel arrays matched in each set. OHIF HTTP smoke passed. |
+| OHIF | Live read-only HTTP smoke passed for both Silo runs. Chrome 158 opened the three-slice CT and the PDF viewer for Silo and SOS examinations. |
+| Verified-TLS curl | HTTP 200 and four Referenced SOP entries. Python rejected the loopback certificate with the default trust store. |
+| Missing and invalid authentication | HTTP 401 with Basic challenge for a valid STOW media type. |
+| Methods and paths | HTTP 405 with `Allow: POST` for GET, HEAD, PUT, PATCH, DELETE and OPTIONS on STOW. HTTP 404 for native archive/admin paths, retrieval, traversal-normalized and encoded aliases, and external readiness. |
+| Invalid request media type or oversized request | HTTP 415 for single-part DICOM; HTTP 413 over the configured 1 MiB test limit. |
+| Malformed multipart (no delimiters) | Native HTTP 500 passed through unchanged. No SOP acknowledgement. |
+| Chunked mixed multipart | HTTP 202. One successful SOP and one failed SOP missing Series Instance UID, reason 272 (`0x0110`). No warnings or unknowns. QIDO and Silo contained only the successful object. |
+| Client interruption | Closed authenticated TLS before completing the first part. The study was absent from QIDO. |
+| Archive stopped | HTTPS liveness stayed 204. Internal readiness and STOW timed out with HTTP 504. All four expected SOPs remained unacknowledged, and the study was absent after restarting the archive. |
+| Identical SOP retransmission | HTTP 200 with one success and zero failed, warned or unknown. |
+| Conflicting SOP retransmission under the same UID | HTTP 200 with one success and zero failed, warned or unknown. WADO and Silo retained the original pixels and the catalogue retained its single object key. |
+| Existing Karnak validation with ingress active | The C-STORE reference fixture reached the archive destination and produced native HTML in Mailpit with zero errors and warnings. |
+| Existing direct C-STORE with ingress active | Three successful archive C-STORE and three independent receiver C-STORE responses. WADO and the receiver preserved the original attributes, pixels and transfer syntax. dcm4chee added Issuer of Patient ID to this separate fixture. |
+| Gateway logs | No tested credentials, DICOM route targets, fixture identifiers or payload markers appeared in the Nginx container logs. |
+
+The Silo and SOS downloads matched the encoded datasets byte for byte after
+excluding Part 10 file meta. Full Part 10 file hashes differed. The
+Encapsulated Document attribute matched through S3, WADO and the independent
+receiver. The gateway relayed dcm4chee's HTTP native-path retrieval
+references inside the STOW JSON, as shown in the
+[integration contract](global-access-integration.md#acknowledgement-examples-and-reconciliation).
+Warning classification was exercised in a unit test. The live archive
+returned no warnings for these fixtures. IOD conformance of the STOW
+fixture, signed reports, real RIS behaviour and production durability
+remain untested. The SOS run used the existing bucket and restricted
+credentials. Failure injection was confined to Silo. The four SOS objects
+remain in the authorized prefix.

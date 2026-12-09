@@ -93,6 +93,27 @@ bash scripts/sphinx-demo.sh exoscale validate "$issue"
 bash scripts/sphinx-demo.sh exoscale restore "$issue"
 ```
 
+## Optional RIS STOW-RS demonstration
+
+Start the [local DICOMweb profile](deployment.md#optional-dicomweb-ingress)
+with its own loopback TLS certificate and test password. The original meeting
+script continues to operate the existing C-STORE demonstration. The new
+profile can start without Karnak. A separate disposable suite verifies both
+states and the negative cases.
+
+```sh
+run=$(set -o pipefail; .venv/bin/python scripts/ris-demo.py accept | tee /dev/stderr | sed -n '1p')
+study_uid=$(jq -r .study "$run/manifest.json")
+.venv/bin/python scripts/ohif-smoke.py http://127.0.0.1:3000 "$run"
+printf 'http://127.0.0.1:3000/viewer?StudyInstanceUIDs=%s\n' "$study_uid"
+```
+
+Show `acknowledgement.json` and `reconciliation.json` in the run directory.
+Open the printed URL in Chrome, display **CT phantom series 1** and
+double-click **Synthetic PDF**. Show the receiver's four restored instances.
+Use the [integration contract](global-access-integration.md) to discuss which
+behaviours still require a test with Global Access.
+
 ## Extended demonstration · catalogue and infrastructure loss
 
 Show the already rebuilt [OHIF worklist on 3302](http://127.0.0.1:3302/)

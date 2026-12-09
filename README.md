@@ -9,6 +9,13 @@ DICOM system. This local environment accepts synthetic images only.
 For a running S3-backed archive with independently usable DICOM and DICOMweb
 endpoints, see the [service deployment runbook](docs/deployment.md).
 
+The optional DICOMweb ingress accepts authenticated STOW-RS at
+`https://127.0.0.1:8443/dicomweb/studies`. Run the synthetic RIS client and
+verify each object in S3 and in the independent receiver using the
+[DICOMweb deployment steps](docs/deployment.md#optional-dicomweb-ingress).
+The [proposed Global Access contract](docs/global-access-integration.md)
+records the response semantics and partner decisions.
+
 ## Run the complete meeting demo
 
 Use the [demo runbook](docs/demo-runbook.md) for the Exoscale SOS live demo
