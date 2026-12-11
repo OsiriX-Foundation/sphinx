@@ -135,6 +135,7 @@ SPHINX_PUBLIC_HOSTNAME=sphinx.example.org SPHINX_EDGE_BIND_IP=192.0.2.10 \
         (.services["storage-init"].environment |
             .SPHINX_S3_TLS_VERIFY == "true" and .SPHINX_S3_BACKEND == "sos") and
         ([.services[].volumes[]? | select(.source | startswith("/srv/sphinx/"))] |
-            length == 7 and all(.[]; .type == "bind" and .bind.create_host_path == false))
+            # Compose v2 can omit false bind fields from the JSON model.
+            length == 7 and all(.[]; .type == "bind" and (.bind.create_host_path // false) == false))
     ' >/dev/null
 printf 'Validated Exoscale exposure, internal networks and persistent binds\n'
