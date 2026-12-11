@@ -158,3 +158,8 @@ docker compose stop
 Run only the nominal client against this configuration. It downloads
 the exact catalogued objects via the restricted AWS CLI configuration.
 The remote test objects stay in the authorized prefix.
+
+## Exoscale integration preparation
+
+For the proposed single-VM integration deployment and the post-approval
+startup procedure, see [Exoscale integration deployment](deployment-exoscale.md).

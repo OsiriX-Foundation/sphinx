@@ -12,3 +12,13 @@ __pycache__/
 *.dcm.gz
 *.pem
 *.key
+
+# Local infrastructure credentials, plans and state
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log

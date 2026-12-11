@@ -159,3 +159,28 @@ proxying. Review account or certificate rotation, network restrictions,
 monitoring without patient identifiers, and the separate read authority
 before connecting a partner. The local self-issued certificate, shared
 test identity and loopback deployment are the current security boundary.
+
+## Exoscale integration handoff
+
+The proposed endpoint is `https://sphinx.example.org/dicomweb/studies`.
+The actual hostname, trusted certificate chain, approved Global Access
+egress CIDRs and primary/backup technical contacts need confirmation.
+Keep ingress closed during a loopback-only TLS rehearsal. The
+[operations runbook](operations-runbook.md) describes the tunnel and
+exposure gates.
+
+| Contract item | Proposal for confirmation |
+| --- | --- |
+| Operation | Only `POST /dicomweb/studies` with DICOM multipart bodies. Conform to the acknowledgement and reconciliation rules above. |
+| Authentication | TLS plus one dedicated, high-entropy integration credential is available for this phase. Confirm client support. mTLS is an alternative if both sides can operate certificate issuance, renewal and revocation. OAuth2 client credentials would require an agreed issuer, token validation and audience/scope enforcement. |
+| Limits | Default 256 MiB per request, 60s client body and upstream I/O idle timeouts, 5s connect and 120s response idle timeout. Four concurrent requests per source, 16 total, with 429 when the limit is reached. Confirm study sizes, multipart framing, transfer syntax, client timeout, expected concurrency and retry/backoff behavior before release. |
+| Read access | OHIF QIDO/WADO and operator reconciliation use a separate SSH trust boundary. The RIS credential cannot search or retrieve. Archive acknowledgements are relayed unchanged and may contain native retrieval references. Treat those references as informational. For operator retrieval, use the OHIF localhost origin and its same-origin WADO URLs through the SSH tunnel. Any RIS read contract needs an explicitly scoped identity and authorization design. |
+
+The proxy sets the configured hostname and HTTPS forwarding header for the
+archive while passing the native acknowledgement body. It does not transcode
+DICOM or retry POST. On interruption, timeout or partial acknowledgement,
+reconcile the original SOP set with the archive operator before retrying,
+because reported HTTP success and study completeness are separate checks.
+Use the [acceptance plan](operations-runbook.md#acceptance-after-provisioning)
+and approved synthetic fixtures with Global Access before declaring the
+endpoint usable.

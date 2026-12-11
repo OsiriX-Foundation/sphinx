@@ -1,0 +1,8 @@
+instance_name                 = "sphinx-integration"
+zone                          = "ch-gva-2"
+instance_type                 = "standard.extra-large"
+root_disk_gib                 = 50
+block_volume_gib              = 100
+administrator_ssh_public_key  = "" # Supply the approved Ed25519 public key.
+administration_cidrs          = [] # Supply approved administrator/VPN IPv4 sources.
+global_access_cidrs           = [] # Add approved RIS sources at the exposure gate.

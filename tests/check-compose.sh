@@ -3,6 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bash -n scripts/sphinx-demo.sh
 bash -n scripts/setup-dicomweb.sh
+for script in scripts/sphinx-exoscale.sh infra/exoscale/*.sh; do
+    bash -n "$script"
+done
 
 # Render with explicit non-secret values. Ignore any local .env file.
 export POSTGRES_PASSWORD=ci-postgres-placeholder
@@ -101,3 +104,38 @@ SPHINX_SOS_BUCKET=osirix-sphinx SPHINX_SOS_CONFIRMED_BUCKET=osirix-sphinx SPHINX
             .SPHINX_S3_PREFIX == "phase1/ci"
         )
     ' >/dev/null
+
+# Render the deployment without reading local credentials or contacting SOS.
+SPHINX_PUBLIC_HOSTNAME=sphinx.example.org SPHINX_EDGE_BIND_IP=192.0.2.10 \
+    SPHINX_DICOMWEB_SECRETS=/etc/sphinx/certificates \
+    SPHINX_SOS_BUCKET=osirix-sphinx SPHINX_SOS_CONFIRMED_BUCKET=osirix-sphinx \
+    SPHINX_SOS_PREFIX=phase1/exoscale-integration/ci \
+    docker compose --env-file /dev/null -f compose.yaml -f compose.karnak.yaml \
+      -f compose.sos.yaml -f compose.ohif.yaml -f compose.dicomweb.yaml -f compose.exoscale.yaml \
+      config --format json |
+    jq -e '
+        (.services | keys) == ["arc", "db", "dicomweb", "karnak", "karnak-cache",
+            "karnak-db", "ldap", "mailpit", "ohif", "storage-init"] and
+        all(.services[]; .network_mode != "host" and .privileged != true) and
+        ([.services | to_entries[] | .key as $service | .value.ports[]? |
+            [$service, .host_ip, (.published | tostring), .target, .protocol]
+        ] | sort) == [
+            ["arc", "127.0.0.1", "39080", 8080, "tcp"],
+            ["dicomweb", "192.0.2.10", "443", 8443, "tcp"],
+            ["karnak", "127.0.0.1", "28080", 8080, "tcp"],
+            ["mailpit", "127.0.0.1", "28025", 8025, "tcp"],
+            ["ohif", "127.0.0.1", "3000", 8080, "tcp"]
+        ] and
+        .services.arc.networks.default.gw_priority == 1 and
+        (.services.db.networks | keys) == ["archive-db"] and .networks["archive-db"].internal and
+        (.services["karnak-db"].networks | keys) == ["karnak-data"] and .networks["karnak-data"].internal and
+        (.services.ldap.networks | keys) == ["directory"] and .networks.directory.internal and
+        .services.dicomweb.environment.SPHINX_DICOMWEB_HOST == "sphinx.example.org" and
+        .services.arc.depends_on["storage-init"].condition == "service_completed_successfully" and
+        (.services["storage-init"].environment |
+            .SPHINX_S3_TLS_VERIFY == "true" and .SPHINX_S3_BACKEND == "sos") and
+        ([.services[].volumes[]? | select(.source | startswith("/srv/sphinx/"))] |
+            # Compose v2 can omit false bind fields from the JSON model.
+            length == 7 and all(.[]; .type == "bind" and (.bind.create_host_path // false) == false))
+    ' >/dev/null
+printf 'Validated Exoscale exposure, internal networks and persistent binds\n'

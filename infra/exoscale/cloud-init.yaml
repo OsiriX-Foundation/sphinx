@@ -1,0 +1,39 @@
+#cloud-config
+users:
+  - name: sphinx-admin
+    groups: [sudo]
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+ssh_pwauth: false
+disable_root: true
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - jq
+  - git
+  - dnsutils
+  - sysstat
+  - apache2-utils
+  - age
+  - systemd-timesyncd
+write_files:
+  - path: /usr/local/sbin/sphinx-bootstrap
+    owner: root:root
+    permissions: '0750'
+    content: |
+      ${bootstrap}
+  - path: /etc/ssh/sshd_config.d/00-sphinx.conf
+    permissions: '0644'
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      AllowUsers sphinx-admin
+runcmd:
+  - [systemctl, restart, ssh.service]
+  - [/usr/local/sbin/sphinx-bootstrap]

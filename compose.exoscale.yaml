@@ -1,0 +1,144 @@
+# Last layer after base, Karnak, SOS, OHIF and DICOMweb. Synthetic integration.
+name: sphinx-exoscale
+
+x-state: &state
+  type: bind
+  bind:
+    create_host_path: false
+
+services:
+  arc:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:39080:8080"
+    networks: !override
+      default:
+        gw_priority: 1
+      directory: {}
+      archive-db: {}
+      karnak-app: {}
+      viewer: {}
+      dicomweb: {}
+    mem_limit: ${SPHINX_ARC_MEMORY_LIMIT:-4g}
+    environment:
+      JBOSS_JAVA_SIZING: "-Xms512m -Xmx${SPHINX_ARC_MAX_HEAP:-2g} -XX:MetaspaceSize=96M -XX:MaxMetaspaceSize=512M"
+    volumes:
+      - <<: *state
+        source: /srv/sphinx/wildfly
+        target: /opt/wildfly/standalone
+      - <<: *state
+        source: /srv/sphinx/archive-storage
+        target: /storage
+
+  ldap:
+    restart: unless-stopped
+    networks: [directory]
+    mem_limit: 512m
+    volumes:
+      - <<: *state
+        source: /srv/sphinx/ldap-data
+        target: /var/lib/openldap/openldap-data
+      - <<: *state
+        source: /srv/sphinx/ldap-config
+        target: /etc/openldap/slapd.d
+
+  storage-init:
+    networks: [directory]
+    environment:
+      SPHINX_S3_TLS_VERIFY: "true"
+      SPHINX_S3_ACCESS_MODE: path
+      SPHINX_S3_PREFIX: ${SPHINX_SOS_PREFIX:?Use an approved dedicated synthetic prefix}
+    mem_limit: 256m
+
+  db:
+    restart: unless-stopped
+    networks: [archive-db]
+    mem_limit: ${SPHINX_DB_MEMORY_LIMIT:-2g}
+    shm_size: 256m
+    command: [postgres, -c, shared_buffers=512MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB]
+    volumes:
+      - <<: *state
+        source: /srv/sphinx/postgresql
+        target: /var/lib/postgresql/data
+
+  karnak:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:28080:8080"
+    networks: [karnak-app, karnak-data, karnak-admin]
+    depends_on:
+      mailpit:
+        condition: service_healthy
+    mem_limit: ${SPHINX_KARNAK_MEMORY_LIMIT:-3g}
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx${SPHINX_KARNAK_MAX_HEAP:-1536m} -Dconformance-report.idle-timeout-seconds=5 -Dmail.sender=karnak@sphinx.test"
+
+  karnak-db:
+    restart: unless-stopped
+    networks: [karnak-data]
+    mem_limit: ${SPHINX_KARNAK_DB_MEMORY_LIMIT:-1g}
+    shm_size: 128m
+    command: [postgres, -c, shared_buffers=128MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB]
+    volumes:
+      - <<: *state
+        source: /srv/sphinx/karnak-postgresql
+        target: /var/lib/postgresql/data
+
+  karnak-cache:
+    restart: unless-stopped
+    networks: [karnak-data]
+    mem_limit: 512m
+    command: [redis-server, --appendonly, "yes", --maxmemory, 192mb, --maxmemory-policy, noeviction]
+    volumes:
+      - <<: *state
+        source: /srv/sphinx/karnak-redis
+        target: /data
+
+  mailpit:
+    # Synthetic validation only. The mailbox is transient and operator-only.
+    restart: unless-stopped
+    networks: [karnak-app, report-admin]
+    ports: !override
+      - "127.0.0.1:28025:8025"
+    mem_limit: 256m
+    environment:
+      MP_MAX_MESSAGES: "100"
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ohif:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:3000:8080"
+    mem_limit: 256m
+
+  dicomweb:
+    restart: unless-stopped
+    ports: !override
+      - "${SPHINX_EDGE_BIND_IP:-127.0.0.1}:443:8443"
+    mem_limit: 256m
+    environment:
+      SPHINX_DICOMWEB_HOST: ${SPHINX_PUBLIC_HOSTNAME:?Set the approved HTTPS hostname}
+      SPHINX_DICOMWEB_PER_CLIENT: ${SPHINX_STOW_PER_CLIENT:-4}
+      SPHINX_DICOMWEB_TOTAL: ${SPHINX_STOW_TOTAL:-16}
+
+networks:
+  # Only the archive needs direct outbound SOS access.
+  default: {}
+  directory:
+    internal: true
+  archive-db:
+    internal: true
+  karnak-app:
+    internal: true
+  karnak-data:
+    internal: true
+  karnak-admin:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+  report-admin:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
