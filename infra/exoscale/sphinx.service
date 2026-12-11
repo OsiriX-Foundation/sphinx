@@ -1,0 +1,21 @@
+[Unit]
+Description=SPHINX synthetic integration stack
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+PartOf=docker.service
+RequiresMountsFor=/srv/sphinx
+BindsTo=srv-sphinx.mount
+After=srv-sphinx.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/sphinx/application
+ExecStart=/opt/sphinx/application/scripts/sphinx-exoscale.sh up
+ExecStop=/opt/sphinx/application/scripts/sphinx-exoscale.sh down
+TimeoutStartSec=15min
+TimeoutStopSec=3min
+
+[Install]
+WantedBy=multi-user.target

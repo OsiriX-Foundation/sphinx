@@ -1,3 +1,6 @@
+limit_conn_zone $binary_remote_addr zone=sphinx_ris_client:1m;
+limit_conn_zone $server_port zone=sphinx_ris_total:1m;
+
 upstream sphinx_dicomweb_archive {
     zone sphinx_dicomweb_archive 64k;
     resolver 127.0.0.11 valid=5s ipv6=off;
@@ -38,12 +41,17 @@ server {
             return 415;
         }
 
+        limit_conn sphinx_ris_client ${SPHINX_DICOMWEB_PER_CLIENT};
+        limit_conn sphinx_ris_total ${SPHINX_DICOMWEB_TOTAL};
+        limit_conn_status 429;
+
         auth_basic "SPHINX STOW-RS";
         auth_basic_user_file /run/sphinx/htpasswd;
 
         proxy_http_version 1.1;
         proxy_pass_request_headers off;
-        proxy_set_header Host 127.0.0.1:${SPHINX_DICOMWEB_PORT};
+        proxy_set_header Host ${SPHINX_DICOMWEB_HOST};
+        proxy_set_header X-Forwarded-Proto https;
         proxy_set_header Content-Type $http_content_type;
         proxy_set_header Content-Encoding $http_content_encoding;
         proxy_set_header Accept $http_accept;
